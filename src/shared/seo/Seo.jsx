@@ -71,7 +71,9 @@ function Seo({
         <script
           key={`jsonld-${i}`}
           type="application/ld+json"
-          dangerouslySetInnerHTML={{ __html: JSON.stringify(block) }}
+          // `<` escapado: en el HTML pre-renderizado, un nombre de producto o de guía que traiga
+          // `</script>` cerraría la etiqueta y lo que sigue se leería como HTML.
+          dangerouslySetInnerHTML={{ __html: JSON.stringify(block).replace(/</g, '\\u003c') }}
         />
       ))}
     </>

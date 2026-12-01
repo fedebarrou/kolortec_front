@@ -1149,7 +1149,9 @@ export async function getFooterData() {
   const gallery = mapGallery(igFeed, galeriaRaw) // { ..., images: [] } si no hay
   const clientLogos = mapMarcasToClientLogos(marcasRaw) // [] si no hay
   return {
-    gallery: Array.isArray(gallery?.images) ? gallery.images : [],
+    // Con Instagram conectado van los `items` ({ src, video }): el pie reproduce
+    // los reels. Sin Instagram, las urls sueltas de /public/galeria.
+    gallery: gallery?.items?.length ? gallery.items : (Array.isArray(gallery?.images) ? gallery.images : []),
     clientLogos: Array.isArray(clientLogos) ? clientLogos : [],
   }
 }
@@ -1336,7 +1338,7 @@ export async function getProductReviews(productId) {
  * desde el admin de tiendita. Devuelve { ok } o lanza con el mensaje del server.
  */
 export async function submitProductReview({ productId, rating, comentario }) {
-  const res = await fetch(`${API_BASE_URL}/public/resenas`, {
+  const res = await conSesion(() => fetch(`${API_BASE_URL}/public/resenas`, {
     method: 'POST',
     headers: buildHeaders(),
     credentials: 'include',
@@ -1345,7 +1347,7 @@ export async function submitProductReview({ productId, rating, comentario }) {
       rating: Number(rating),
       ...(comentario ? { comentario } : {}),
     }),
-  })
+  }))
   const data = await res.json().catch(() => ({}))
   if (!res.ok) {
     const err = new Error(data.message || `Error ${res.status}`)
@@ -1402,17 +1404,118 @@ export function getGoogleAuthUrl(redirect = '/') {
   return `${AUTH_BASE_URL}/public/auth/google?front=${front}&redirect=${encodeURIComponent(destino)}`
 }
 
+// --- Renovación de la sesión -------------------------------------------------
+//
+// El backend da un token de acceso corto (15 min) y uno de renovación largo
+// (30 días), los dos en cookies httpOnly. Hasta dic-2026 este sitio NUNCA pedía
+// la renovación: a los 15 minutos /public/me contestaba 401 y la persona
+// aparecía deslogueada, con una sesión válida por un mes guardada en el
+// navegador.
+//
+// Cada renovación GASTA el token viejo (rotación). Por eso hay que serializar:
+// dos pedidos a la vez con el mismo token → el segundo recibe 401 y el backend
+// le borra las cookies. `renovando` cubre esta pestaña; `navigator.locks` y la
+// marca de tiempo cubren varias pestañas del mismo sitio (comparten cookies:
+// si otra acaba de renovar, ésta no pide nada).
+
+const HAY_SESION_KEY = 'kt:sesion' // '1' = este navegador tuvo sesión: vale la pena intentar renovar
+const RENOVADA_KEY = 'kt:sesion-renovada' // ms de la última renovación buena, de cualquier pestaña
+
+function lsGet(clave) {
+  try {
+    return window.localStorage.getItem(clave)
+  } catch {
+    return null
+  }
+}
+function lsSet(clave, valor) {
+  try {
+    if (valor === null) window.localStorage.removeItem(clave)
+    else window.localStorage.setItem(clave, valor)
+  } catch {
+    /* storage bloqueado (modo privado): se renueva igual, sólo sin coordinar pestañas */
+  }
+}
+
+/** Se llama cuando el sitio SABE que hay sesión (un /me bueno o un código verificado). */
+export function anotarSesion(hay) {
+  lsSet(HAY_SESION_KEY, hay ? '1' : null)
+  if (!hay) lsSet(RENOVADA_KEY, null)
+}
+
+/** ¿Este navegador sigue teniendo una sesión anotada? Pasa a false sólo cuando el backend dijo 401. */
+export function haySesionAnotada() {
+  return lsGet(HAY_SESION_KEY) === '1'
+}
+
+let renovando = null
+
+/**
+ * renovarSesion({ siMasViejaQueMs })
+ * Pide cookies nuevas, salvo que alguna pestaña lo haya hecho hace menos de
+ * `siMasViejaQueMs`. Devuelve true si la sesión quedó (o ya estaba) fresca.
+ * Nunca lanza.
+ */
+export function renovarSesion({ siMasViejaQueMs = 30_000 } = {}) {
+  if (renovando) return renovando
+  const tarea = async () => {
+    const ultima = Number(lsGet(RENOVADA_KEY)) || 0
+    if (Date.now() - ultima < siMasViejaQueMs) return true
+    try {
+      const res = await fetch(`${API_BASE_URL}/public/auth/refresh`, {
+        method: 'POST',
+        headers: buildHeaders(),
+        credentials: 'include',
+      })
+      if (res.ok) {
+        lsSet(RENOVADA_KEY, String(Date.now()))
+        return true
+      }
+      // 401 = no hay con qué renovar (venció o se cerró en otro lado). Otro
+      // status (429, 5xx) es un tropiezo: no se da la sesión por perdida.
+      if (res.status === 401) anotarSesion(false)
+      return false
+    } catch {
+      return false
+    }
+  }
+  const locks = typeof navigator !== 'undefined' ? navigator.locks : null
+  renovando = Promise.resolve(locks?.request ? locks.request('kt-renovar-sesion', tarea) : tarea())
+    .catch(() => false)
+    .finally(() => {
+      renovando = null
+    })
+  return renovando
+}
+
+/**
+ * Hace el pedido y, si contesta 401 con una sesión que este navegador tenía,
+ * renueva y lo repite UNA vez. Sin la marca de sesión no intenta nada: un
+ * visitante anónimo no paga un pedido de más en cada página.
+ */
+async function conSesion(pedir) {
+  let res = await pedir()
+  if (res.status === 401 && lsGet(HAY_SESION_KEY) === '1' && (await renovarSesion())) {
+    res = await pedir()
+  }
+  return res
+}
+
 /**
  * getSession()
  * Calls /public/me with session cookie. Returns user object or null.
  */
 export async function getSession() {
   try {
-    const res = await fetch(`${API_BASE_URL}/public/me`, {
+    const res = await conSesion(() => fetch(`${API_BASE_URL}/public/me`, {
       headers: buildHeaders(),
       credentials: 'include',
-    })
-    if (!res.ok) return null
+    }))
+    if (!res.ok) {
+      if (res.status === 401) anotarSesion(false)
+      return null
+    }
+    anotarSesion(true)
     return res.json()
   } catch {
     return null
@@ -1422,17 +1525,20 @@ export async function getSession() {
 /**
  * logout()
  * POSTs to /public/logout to invalidate the session cookie.
+ * Pasa por conSesion: /logout exige el token de acceso, así que con ese token
+ * vencido el cierre fallaba y el de renovación (30 días) quedaba vivo.
  */
 export async function logout() {
   try {
-    await fetch(`${API_BASE_URL}/public/logout`, {
+    await conSesion(() => fetch(`${API_BASE_URL}/public/logout`, {
       method: 'POST',
       headers: buildHeaders(),
       credentials: 'include',
-    })
+    }))
   } catch {
     // Swallow — best-effort logout
   }
+  anotarSesion(false)
 }
 
 /**
@@ -1445,12 +1551,12 @@ export async function publicRequest(path, { method = 'GET', body } = {}) {
   if (!API_BASE_URL) {
     throw new Error('VITE_API_BASE_URL is not configured')
   }
-  const res = await fetch(`${API_BASE_URL}${path}`, {
+  const res = await conSesion(() => fetch(`${API_BASE_URL}${path}`, {
     method,
     headers: buildHeaders(),
     credentials: 'include',
     ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
-  })
+  }))
   let data = null
   try {
     data = await res.json()
@@ -1476,7 +1582,7 @@ export async function requestOtp({ channel, identifier }) {
   })
   if (!res.ok) {
     const data = await res.json().catch(() => ({}))
-    throw new Error(data.message || `Error ${res.status}`)
+    throw Object.assign(new Error(data.message || `Error ${res.status}`), { status: res.status })
   }
   return res.json()
 }
@@ -1496,7 +1602,9 @@ export async function verifyOtp({ channel, identifier, code }) {
   })
   const data = await res.json().catch(() => ({}))
   if (!res.ok || data.ok === false) {
-    throw new Error(data.message || `Error ${res.status}`)
+    throw Object.assign(new Error(data.message || `Error ${res.status}`), { status: res.status, code: data.code })
   }
+  anotarSesion(true)
+  lsSet(RENOVADA_KEY, String(Date.now()))
   return data
 }

@@ -36,6 +36,8 @@ import { SITE } from '../../../shared/seo/Seo'
 import { productJsonLd, breadcrumbJsonLd } from '../../../shared/seo/jsonLd'
 import { tituloSeoProducto } from '../../../shared/seo/titulo-producto'
 import { autoTranslateText, getAutoTranslatedTextTarget } from '../../../shared/services/dynamicTranslationService'
+// Enlaces que salen de la API: sólo http(s), mailto:, tel: o rutas propias (nunca javascript:).
+import { safeHref } from '../../landing/_hero-renderer/cssSafe'
 
 function formatPrice(value, moneda) {
   const n = Number(value)
@@ -639,6 +641,7 @@ function ProductDetailPage() {
   const pedirDescarga = (item) => {
     getSesionCacheada().then((sesion) => {
       if (sesion) {
+        olvidarIntento() // ya hay sesión y se lo lleva: no hay nada pendiente que ofrecer después
         abrirArchivo(item)
         return
       }
@@ -1059,7 +1062,7 @@ function ProductDetailPage() {
                         <a
                           key={currentVideo.title}
                           className="kt-detail-video-feature"
-                          href={currentVideo.url}
+                          href={safeHref(currentVideo.url)}
                           target="_blank"
                           rel="noreferrer"
                         >

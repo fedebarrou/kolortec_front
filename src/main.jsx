@@ -7,6 +7,7 @@ import MatrixBackground from './shared/components/MatrixBackground.jsx'
 import HeaderSection from './features/landing/components/HeaderSection.jsx'
 import WhatsAppFab from './shared/components/WhatsAppFab.jsx'
 import LoginNudge from './shared/components/LoginNudge.jsx'
+import { LoginDialogProvider } from './shared/auth/LoginDialogContext.jsx'
 import { LanguageProvider } from './shared/i18n/LanguageProvider.jsx'
 import { AuthProvider } from './shared/auth/AuthContext.jsx'
 import PublishGate from './shared/components/PublishGate.jsx'
@@ -33,6 +34,7 @@ const tree = (
       <BrowserRouter>
         <AuthProvider>
           <PublishGate>
+            <LoginDialogProvider>
             <div className="kt-app-shell">
               <MatrixBackground />
               <HeaderSection />
@@ -42,6 +44,7 @@ const tree = (
               <WhatsAppFab />
               <LoginNudge />
             </div>
+            </LoginDialogProvider>
           </PublishGate>
         </AuthProvider>
       </BrowserRouter>

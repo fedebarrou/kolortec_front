@@ -1,70 +1,67 @@
-import { Link } from 'react-router-dom'
+import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom'
 import Seo from '../../../shared/seo/Seo'
 import { useLanguage } from '../../../shared/i18n/LanguageProvider'
-import { getGoogleAuthUrl } from '../../../shared/services/contentService'
+import { useAuth } from '../../../shared/auth/AuthContext'
+import LoginForm from '../../../shared/components/LoginForm'
+import { destinoSeguro, errorDeLogin } from '../../../shared/utils/loginRoute'
 
-function GoogleIcon({ className }) {
-  return (
-    <svg viewBox="0 0 48 48" className={className} aria-hidden="true">
-      <path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3c-1.6 4.6-6 8-11.3 8a12 12 0 110-24c3 0 5.8 1.1 7.9 3l5.7-5.7C34 5.1 29.3 3 24 3 12.4 3 3 12.4 3 24s9.4 21 21 21 21-9.4 21-21c0-1.4-.1-2.5-.4-3.5z" />
-      <path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 16 19 13 24 13c3 0 5.8 1.1 7.9 3l5.7-5.7C34 5.1 29.3 3 24 3 16.3 3 9.6 7.3 6.3 14.7z" />
-      <path fill="#4CAF50" d="M24 45c5.2 0 9.9-2 13.4-5.2l-6.2-5.2c-2 1.4-4.5 2.4-7.2 2.4-5.3 0-9.7-3.4-11.3-8l-6.5 5C9.5 40.5 16.2 45 24 45z" />
-      <path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3a12 12 0 01-4.1 5.6l6.2 5.2C40.9 35.7 45 30.4 45 24c0-1.4-.1-2.5-.4-3.5z" />
-    </svg>
-  )
-}
-
-// ---------------------------------------------------------------------------
-// Page — ingreso/registro únicamente con Google.
-// El primer inicio de sesión con Google crea la cuenta automáticamente.
-// ---------------------------------------------------------------------------
+/**
+ * /login — la página de RESPALDO del ingreso.
+ *
+ * Por donde entra todo el mundo es el diálogo (LoginDialog): ningún botón del sitio trae acá.
+ * Esta página existe por dos casos que un diálogo no cubre:
+ *   · cuando el ingreso con Google no termina, el backend devuelve a `/login?error=…`
+ *     (OAuthController::callbackPublic) y acá se le explica a la persona qué pasó;
+ *   · alguien llega con el link directo.
+ * Usa el MISMO formulario que el diálogo (LoginForm), con la foto al costado.
+ */
 function LoginPage() {
   const { t } = useLanguage()
+  const { user, loading, setUser } = useAuth()
+  const navigate = useNavigate()
+  const [params] = useSearchParams()
+  const destino = destinoSeguro(params.get('volver'))
+  const errorOauth = errorDeLogin(params.get('error'))
 
-  function handleGoogleLogin() {
-    window.location.href = getGoogleAuthUrl()
-  }
+  // Ya con sesión (o recién iniciada): a donde iba.
+  if (!loading && user) return <Navigate to={destino} replace />
 
   return (
-    <section className="min-h-screen bg-[#050505] px-6 py-[42px] lg:px-40">
+    <section className="grid bg-[var(--bg)] min-[860px]:min-h-[calc(100vh-68px)] min-[860px]:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)]" data-testid="login-page">
       <Seo
-        title={t('seo.loginTitle', 'Iniciar sesion · Kolortec')}
-        description={t('seo.loginDesc', 'Accede a tu cuenta Kolortec para gestionar pedidos, cotizaciones y descargas de documentacion tecnica.')}
+        title={t('seo.loginTitle', 'Iniciar sesión · Kolortec')}
+        description={t('seo.loginDesc', 'Entrá a tu cuenta Kolortec para descargar manuales, librerías y documentación técnica.')}
         path="/login"
         noindex
       />
-      <div className="kt-reveal mb-8">
-        <h1 className="title-font m-0 inline-flex items-baseline gap-[0.08em] text-[clamp(3.8rem,10vw,7rem)] leading-[1.02]">
-          {t('pages.login.title', 'Iniciar sesion')}
-          <span className="text-primary">.</span>
-        </h1>
-        <p className="mb-3 text-[#a0a0a0]">{t('pages.login.subtitle', 'Entrá o creá tu cuenta con Google para gestionar pedidos y cotizaciones.')}</p>
-        <Link to="/" className="font-bold text-primary">{t('pages.login.back', 'Volver al inicio')}</Link>
-      </div>
 
-      <div className="kt-reveal max-w-[400px] grid gap-4">
-        {/* Google — iniciar sesión / registrarse (la primera vez crea la cuenta) */}
-        <button
-          type="button"
-          onClick={handleGoogleLogin}
-          className="inline-flex items-center justify-center gap-3 rounded-[10px] border border-[#dadce0] bg-white py-3 px-5 text-[0.95rem] font-bold text-[#1f1f1f] transition hover:bg-[#f7f7f7]"
-        >
-          <GoogleIcon className="h-5 w-5" />
-          {t('pages.login.google', 'Entrar o registrarte con Google')}
-        </button>
-
-        {/* Acá sí van con <Link>, no en pestaña nueva: es una página propia, no
-            hay un flujo a medio hacer que se pierda al navegar. */}
-        <p className="text-[0.75rem] leading-[1.5] text-[#7a7e87] text-center">
-          {t('pages.login.legalPre', 'Al continuar aceptás nuestros')}{' '}
-          <Link to="/terminos" className="text-[#aeb2ba] underline underline-offset-2 transition hover:text-white">
-            {t('pages.login.termsLink', 'Términos y Condiciones')}
-          </Link>{' '}
-          {t('pages.login.legalAnd', 'y nuestra')}{' '}
-          <Link to="/privacidad" className="text-[#aeb2ba] underline underline-offset-2 transition hover:text-white">
-            {t('pages.login.privacyLink', 'Política de Privacidad')}
-          </Link>.
+      <aside
+        className="relative flex flex-col justify-end overflow-hidden bg-black bg-cover bg-center px-5 pb-6 pt-8 min-[860px]:px-14 min-[860px]:py-11"
+        style={{ backgroundImage: "url('/assets/cierre-haces-amarillos.jpg')" }}
+        data-testid="login-marca"
+      >
+        <div className="absolute inset-0 bg-[linear-gradient(180deg,rgba(0,0,0,0.72)_0%,rgba(0,0,0,0.35)_45%,rgba(0,0,0,0.9)_100%)]" aria-hidden="true" />
+        <p className="kt-reveal title-font relative m-0 text-[2.9rem] leading-[0.98]! min-[860px]:text-[clamp(3.2rem,6.2vw,6rem)]">
+          {t('pages.login.panelTitle1', 'Tu cuenta')}<br />
+          {t('pages.login.panelTitle2', 'Kolortec')}<span className="text-primary">.</span>
         </p>
+      </aside>
+
+      <div className="grid place-items-start justify-items-center border-t border-[color:var(--line)] px-5 pb-9 pt-[26px] min-[860px]:place-items-center min-[860px]:border-l min-[860px]:border-t-0 min-[860px]:px-8 min-[860px]:py-11">
+        <div className="kt-reveal grid w-full max-w-[400px] gap-3.5">
+          <div className="mb-2.5">
+            <h1 className="m-0 mb-1.5 text-[1.55rem] font-extrabold leading-[1.366]">{t('pages.login.title', 'Iniciar sesión')}</h1>
+            <p className="m-0 text-[0.92rem] leading-[1.5] text-[color:var(--help-ink)]">{t('pages.login.stepSub', 'Entrá o creá tu cuenta en un paso.')}</p>
+          </div>
+
+          <LoginForm
+            destino={destino}
+            errorOauth={errorOauth}
+            onEntro={(usuario) => { setUser(usuario); navigate(destino, { replace: true }) }}
+          />
+
+          <Link to="/" className="mt-2 inline-block text-[0.85rem] font-bold text-primary no-underline">← {t('pages.login.back', 'Volver al inicio')}</Link>
+        </div>
       </div>
     </section>
   )

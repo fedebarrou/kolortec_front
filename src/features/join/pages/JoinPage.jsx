@@ -3,6 +3,8 @@ import { Link } from 'react-router-dom'
 import { useLanguage } from '../../../shared/i18n/LanguageProvider'
 import { enviarConsultaPublica } from '../../../shared/services/contentService'
 import Seo from '../../../shared/seo/Seo'
+// Enlaces que salen de la API: sólo http(s), mailto:, tel: o rutas propias (nunca javascript:).
+import { safeHref } from '../../landing/_hero-renderer/cssSafe'
 
 /**
  * Sumate a Kolortec — una sola pantalla para las dos formas de sumarse.
@@ -398,7 +400,7 @@ function JoinPage() {
 
                   <a
                     key={`partner-slide-${partnerIndex}`}
-                    href={activeP.url}
+                    href={safeHref(activeP.url)}
                     target="_blank"
                     rel="noreferrer"
                     aria-label={`${visitSiteLabel}: ${activeP.name} (${activeP.region})`}
@@ -464,7 +466,7 @@ function JoinPage() {
               return (
                 <a
                   key={`${p.name}-${i}`}
-                  href={p.url}
+                  href={safeHref(p.url)}
                   target={isClone ? undefined : '_blank'}
                   rel={isClone ? undefined : 'noreferrer'}
                   aria-label={isClone ? undefined : `${visitSiteLabel}: ${p.name} (${p.region})`}

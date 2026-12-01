@@ -50,9 +50,25 @@ function unidad(mod) {
 
 function fuentes() {
   const tira = leer('src/features/landing/components/InstagramSection.jsx')
-  assert.match(tira, /<video[\s\S]*?src=\{item\.video\}[\s\S]*?muted/, 'el carrusel reproduce el reel sin sonido')
-  assert.match(tira, /onMouseEnter=\{prender\}/, 'se reproduce al apoyar el mouse')
+  const pie = leer('src/features/landing/components/FooterSection.jsx')
+  const tile = leer('src/shared/components/IgTile.jsx')
+  assert.match(tile, /<video[\s\S]*?src=\{item\.video\}[\s\S]*?muted/, 'la publicación reproduce el reel sin sonido')
+  assert.match(tile, /onPointerEnter=\{\(e\) => \{ if \(e\.pointerType === 'mouse'\) prender\(\) \}\}/, 'se reproduce al apoyar el mouse')
+  assert.match(tile, /g\?\.tactil && !g\.yaActivo && puedeInline\(\)\) \{\s*onActivar\(\)\s*return/, 'con el dedo, el primer toque reproduce en vez de abrir')
+  assert.match(tile, /\{reproduciendo \? \(\s*<video/, 'el <video> sólo existe mientras se reproduce (nunca toda la tira a la vez)')
+  assert.match(tile, /const reproduciendo = esVideo && \(AUTOPLAY_A_LA_VISTA \? aLaVista && !pausado : activo\)/, 'se reproduce sólo a la vista y sin el reproductor grande abierto')
+  assert.match(tile, /new IntersectionObserver\([\s\S]*?visibilitychange/, 'fuera de pantalla o con la pestaña oculta se corta')
+  assert.match(tile, /!AUTOPLAY_A_LA_VISTA \|\| !esVideo \|\| quieto/, 'con «reducir movimiento» no hay reproducción automática')
+  assert.equal(tile.match(/<video\b(?!>)/g).length, 1, 'no hay otro <video> fuera de la activa')
+  assert.match(tile, /data-ig-play=""[\s\S]*?absolute bottom-3 right-3/, 'la insignia de play va abajo a la derecha')
   assert.match(tira, /images=\{items\}/, 'el lightbox recibe los items con video')
+  for (const [nombre, fuente] of [['la sección Instagram', tira], ['la galería del pie', pie]]) {
+    assert.match(fuente, /<IgTile[\s\S]*?activo=\{activo === index\}/, `${nombre} usa IgTile con una sola activa`)
+    assert.match(fuente, /useReelTiles\(/, `${nombre} usa useReelTiles`)
+  }
+  assert.match(leer('src/shared/services/contentService.js'), /gallery: gallery\?\.items\?\.length \? gallery\.items :/, 'el pie recibe los items con el .mp4, no sólo las tapas')
+  assert.match(tira, /src="\/assets\/instagram-logo-blanco\.png"/, 'la sección Instagram usa el logo blanco con la palabra')
+  readFileSync(resolve(raiz, 'public/assets/instagram-logo-blanco.png'))
   assert.match(leer('src/shared/components/ImageLightbox.jsx'), /actual\.video && !videosRotos\.has\(actual\.video\) \?[\s\S]*?<video[\s\S]*?controls[\s\S]*?onError/, 'el lightbox tiene reproductor con controles y vuelve a la tapa si el .mp4 falla')
   assert.match(leer('src/shared/services/contentService.js'), /items = mapIgItems\(igData\.data\)/, 'contentService conserva el .mp4')
 
@@ -83,6 +99,6 @@ async function mutacion() {
 unidad(real)
 console.log('✔ unidad: mapIgItems / aItemDeGaleria')
 fuentes()
-console.log('✔ fuentes: carrusel, lightbox, contentService, pie 4:5')
+console.log('✔ fuentes: IgTile en las dos tiras, lightbox, contentService, pie 4:5, logo')
 await mutacion()
 console.log('✔ mutación: sin el .mp4 el check se pone rojo')

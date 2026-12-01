@@ -12,7 +12,9 @@
  */
 
 import { createContext, useCallback, useContext, useEffect, useState } from 'react'
-import { getSession, logout as apiLogout } from '../services/contentService'
+import { getSession, haySesionAnotada, logout as apiLogout, renovarSesion } from '../services/contentService'
+import { olvidarSesionCacheada } from '../services/downloadService'
+import { olvidarCodigoPedido } from '../utils/loginMemoria'
 
 // ---------------------------------------------------------------------------
 // Context
@@ -46,6 +48,11 @@ export function AuthProvider({ children }) {
    */
   const logout = useCallback(async () => {
     await apiLogout()
+    // Las páginas de descargas guardan su propia lectura de /me: si no se borra, después de cerrar
+    // sesión siguen creyendo que hay sesión y mandan al archivo sin pedir ingreso (joan REG-006).
+    olvidarSesionCacheada()
+    // Y el mail de un pedido de código a medio hacer: el próximo que use esta pestaña no tiene por qué verlo.
+    olvidarCodigoPedido()
     setUser(null)
   }, [])
 
@@ -63,6 +70,35 @@ export function AuthProvider({ children }) {
       .then((data) => setUser(data ?? null), () => setUser(null))
       .finally(() => setLoading(false))
   }, [])
+
+  // Con sesión abierta, las cookies se mantienen frescas: el token de acceso dura
+  // 15 minutos y una descarga protegida es un link directo al backend (pestaña
+  // nueva), que no pasa por el reintento de contentService. Se renueva al
+  // arrancar si hace falta, cada 10 minutos y al volver a la pestaña (el
+  // navegador frena los relojes de las pestañas de fondo). Con varias pestañas
+  // renueva una sola: ver renovarSesion.
+  const hayUsuario = !!user
+  useEffect(() => {
+    if (!hayUsuario) return undefined
+    let vivo = true
+    const mantener = async () => {
+      if (document.visibilityState !== 'visible') return
+      const fresca = await renovarSesion({ siMasViejaQueMs: 9 * 60 * 1000 })
+      // No se pudo renovar. Sólo se da la sesión por terminada si el BACKEND dijo que no hay con qué
+      // renovar (401 → se borra la marca). Un corte de red o un 5xx —típico al despertar la notebook—
+      // no desloguea a nadie: la sesión sigue siendo válida y se reintenta en la próxima vuelta
+      // (joan REG-004: antes /me fallaba por la misma red, quedaba sin usuario y no se reintentaba más).
+      if (!fresca && vivo && !haySesionAnotada()) refreshSession()
+    }
+    mantener()
+    const reloj = window.setInterval(mantener, 10 * 60 * 1000)
+    document.addEventListener('visibilitychange', mantener)
+    return () => {
+      vivo = false
+      window.clearInterval(reloj)
+      document.removeEventListener('visibilitychange', mantener)
+    }
+  }, [hayUsuario, refreshSession])
 
   return (
     <AuthContext.Provider value={{ user, loading, setUser, refreshSession, logout }}>

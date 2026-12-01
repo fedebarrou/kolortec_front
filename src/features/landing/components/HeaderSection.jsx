@@ -1,9 +1,9 @@
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { createPortal } from 'react-dom'
 import { defaultLandingContent } from '../data/landingData'
 import { getAjustes, loadShopProducts } from '../../../shared/services/contentService'
 import { useLanguage } from '../../../shared/i18n/LanguageProvider'
+import { useLoginDialog } from '../../../shared/auth/LoginDialogContext'
 import { useAuth } from '../../../shared/auth/AuthContext'
 import { irASeccionCuandoAparezca } from '../../../shared/utils/irASeccion'
 import { SOCIAL_LINKS } from '../../../shared/components/SocialLinks'
@@ -73,7 +73,7 @@ function HeaderSection() {
   const { pathname, hash } = useLocation()
   const navigate = useNavigate()
   const [isMobileOpen, setIsMobileOpen] = useState(false)
-  const [isLoginDialogOpen, setIsLoginDialogOpen] = useState(false)
+  const { abrirLogin } = useLoginDialog()
   const [searchTerm, setSearchTerm] = useState('')
   const [isSearchFocused, setIsSearchFocused] = useState(false)
   const [products, setProducts] = useState(defaultLandingContent.products.items)
@@ -403,24 +403,6 @@ function HeaderSection() {
     }
   }, [])
 
-  useEffect(() => {
-    if (!isLoginDialogOpen) return undefined
-
-    const soltarScroll = bloquearScroll()
-
-    const onKeyDown = (event) => {
-      if (event.key === 'Escape') {
-        setIsLoginDialogOpen(false)
-      }
-    }
-
-    document.addEventListener('keydown', onKeyDown)
-    return () => {
-      soltarScroll()
-      document.removeEventListener('keydown', onKeyDown)
-    }
-  }, [isLoginDialogOpen])
-
   // Al cambiar la lista sólo se ACOTA el índice; nunca se fuerza a 0. Preseleccionar
   // la primera sugerencia era lo que secuestraba el Enter (ver handleSearchSubmit).
   // (Ajuste de estado en el render: mismo acotado que antes, sin pasar por un efecto.)
@@ -483,65 +465,6 @@ function HeaderSection() {
     : navEntered
       ? 'kt-nav-enter'
       : 'opacity-0 -translate-y-2 pointer-events-none'
-  const loginDialog = isLoginDialogOpen
-    ? createPortal(
-        <div
-          className="fixed inset-0 z-[3000] flex items-center justify-center bg-black/70 p-4 backdrop-blur-[3px]"
-          role="dialog"
-          aria-modal="true"
-          aria-label={t('header.loginDialogTitle', 'Iniciar sesion')}
-          onClick={() => setIsLoginDialogOpen(false)}
-        >
-          <div
-            className="w-full max-w-sm rounded-2xl border border-[#2a2a2a] bg-[#101012] p-6 shadow-[0_22px_54px_rgba(0,0,0,0.5)]"
-            onClick={(event) => event.stopPropagation()}
-          >
-            <div className="flex items-start justify-between gap-3">
-              <div>
-                <h3 className="title-font text-[1.35rem] leading-none text-white">{t('header.loginDialogTitle', 'Iniciar sesion')}</h3>
-                <p className="mt-2 text-[0.84rem] text-[#aeb4bf]">{t('header.loginDialogSubtitle', 'Accede con tu cuenta de Google.')}</p>
-              </div>
-              <button
-                type="button"
-                className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-[rgba(255,255,255,0.18)] text-[#c8ced8] transition hover:border-primary hover:text-primary"
-                onClick={() => setIsLoginDialogOpen(false)}
-                aria-label={t('header.closeDialog', 'Cerrar dialogo')}
-              >
-                <span className="material-symbols-outlined text-[18px] leading-none" aria-hidden="true">close</span>
-              </button>
-            </div>
-
-            <div className="mt-5 grid gap-3">
-              <button
-                type="button"
-                className="inline-flex h-12 items-center justify-center gap-2 rounded-lg bg-primary px-4 text-sm font-black uppercase tracking-[0.08em] text-[#0b0b0b] transition hover:brightness-105"
-                onClick={() => {
-                  setIsLoginDialogOpen(false)
-                  navigate('/login')
-                }}
-              >
-                <svg viewBox="0 0 24 24" aria-hidden="true" className="h-[17px] w-[17px] text-black">
-                  <path
-                    fill="currentColor"
-                    d="M21.35 11.1H12v2.92h5.35c-.23 1.5-1.74 4.4-5.35 4.4-3.22 0-5.84-2.67-5.84-5.96s2.62-5.96 5.84-5.96c1.84 0 3.07.78 3.77 1.46l2.57-2.48C16.69 3.89 14.57 3 12 3 6.92 3 2.8 7.16 2.8 12.25S6.92 21.5 12 21.5c6.93 0 9.2-4.86 9.2-7.37 0-.5-.05-.86-.12-1.23z"
-                  />
-                </svg>
-                {t('header.loginContinueGoogle', 'Continuar con Google')}
-              </button>
-              <button
-                type="button"
-                className="text-center text-[0.75rem] font-semibold uppercase tracking-[0.1em] text-[#9ea6b3] transition hover:text-white"
-                onClick={() => setIsLoginDialogOpen(false)}
-              >
-                {t('header.loginCancel', 'Cancelar')}
-              </button>
-            </div>
-          </div>
-        </div>,
-        document.body,
-      )
-    : null
-
   return (
     /* site-header: hook que usa el ScrollRenderer del admin para retirar/devolver
        el menú durante la historia (body.scrolly-*, ver index.css). Mismo nombre
@@ -698,7 +621,7 @@ function HeaderSection() {
               title={t('header.loginAria', 'Iniciar sesión')}
               className="h-9 w-9 bg-primary text-background-dark hover:bg-white transition-all inline-flex items-center justify-center rounded-lg"
               type="button"
-              onClick={() => setIsLoginDialogOpen(true)}
+              onClick={() => abrirLogin()}
             >
               <span className="material-symbols-outlined text-[18px] leading-none">person</span>
             </button>
@@ -816,7 +739,6 @@ function HeaderSection() {
         </div>
       </div>
 
-      {loginDialog}
     </header>
   )
 }

@@ -4,6 +4,8 @@ import { buildMarqueeLoop, marqueeDuration } from '../../../shared/utils/marquee
 import { useMarqueeFill } from '../../../shared/hooks/useMarqueeFill'
 import { medirLogo, proporcionNatural } from '../../../shared/utils/marcas-tamano'
 import { decidirNombreMarca } from '../../../shared/utils/marcas-nombre'
+// Enlaces que salen de la API: sólo http(s), mailto:, tel: o rutas propias (nunca javascript:).
+import { safeHref } from '../_hero-renderer/cssSafe'
 
 /**
  * PartnersStrip — la tira de marcas que trabajan con Kolortec.
@@ -165,7 +167,7 @@ function PartnersStrip({ logos }) {
             return logo.link ? (
               <a
                 key={`${logo.name}-${index}`}
-                href={logo.link}
+                href={safeHref(logo.link)}
                 target="_blank"
                 rel="noreferrer noopener"
                 className={itemClass}

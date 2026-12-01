@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Link } from 'react-router-dom'
 import { useLanguage } from '../i18n/LanguageProvider'
+import { useLoginDialog } from '../auth/LoginDialogContext'
 import { useAuth } from '../auth/AuthContext'
 import { useLightRigChime } from '../audio/useLightRigChime'
 
@@ -31,6 +32,7 @@ const safeSet = (storage, key, value) => {
 function LoginNudge() {
   const { t } = useLanguage()
   const { user, loading } = useAuth()
+  const { abrirLogin } = useLoginDialog()
   const playChime = useLightRigChime()
   const [open, setOpen] = useState(false)
   const authRef = useRef({ user, loading })
@@ -136,13 +138,13 @@ function LoginNudge() {
         {t('loginNudge.body', 'No estás registrado. ¿Querés iniciar sesión y enterarte de nuestras novedades? Son dos clicks.')}
       </p>
       <div className="mt-3 flex items-center justify-between gap-2">
-        <Link
-          to="/login"
-          onClick={dismiss}
-          className="inline-flex min-h-11 items-center rounded-xl bg-primary px-5 text-[0.78rem] font-black uppercase tracking-[0.1em] text-black transition hover:brightness-105"
+        <button
+          type="button"
+          onClick={() => { dismiss(); abrirLogin() }}
+          className="inline-flex cursor-pointer border-0 min-h-11 items-center rounded-xl bg-primary px-5 text-[0.78rem] font-black uppercase tracking-[0.1em] text-black transition hover:brightness-105"
         >
           {t('loginNudge.cta', 'Iniciar sesión')}
-        </Link>
+        </button>
         <button
           type="button"
           onClick={dismiss}

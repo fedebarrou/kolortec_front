@@ -130,39 +130,44 @@ function ProductThumb({ item, familia, className }) {
   )
 }
 
+// Tarjeta de la grilla: la FOTO del equipo grande a la izquierda, a todo el alto, y el documento a
+// la derecha (elegida por Fedev el 1-dic-2026 entre tres variantes). Antes la foto iba a 56 px en
+// una tarjeta de 360: no se reconocía el aparato, que es justo para lo que está. Así además la
+// tarjeta queda más baja y entran más documentos por pantalla.
 function DownloadCard({ item, downloadCta, onDownload }) {
   const familia = FAMILIAS[item.family] || FAMILIAS.manual
   return (
     <article
-      className="group flex flex-col gap-3 rounded-[12px] border bg-[#0d0d0e] p-5 transition hover:-translate-y-1"
+      className="group flex overflow-hidden rounded-[12px] border bg-[#0d0d0e] transition hover:-translate-y-1"
       style={{ borderColor: '#242424' }}
       onMouseEnter={(e) => { e.currentTarget.style.borderColor = familia.borde }}
       onMouseLeave={(e) => { e.currentTarget.style.borderColor = '#242424' }}
     >
-      <div className="flex items-start justify-between gap-3">
-        <ProductThumb item={item} familia={familia} className="h-14 w-14" />
-        <span
-          className="rounded-[4px] px-2 py-1 text-[12px] font-black uppercase tracking-[0.1em]"
-          style={{ backgroundColor: familia.tint, color: familia.color }}
-        >
-          {item.ext}
-        </span>
-      </div>
+      <ProductThumb item={item} familia={familia} className="h-auto min-h-[168px] w-[132px] self-stretch !rounded-none p-2" />
+      <div className="flex min-w-0 flex-1 flex-col gap-3 p-4">
+        <div className="flex items-start justify-between gap-3">
+          <div className="grid gap-1">
+            <Link
+              to={`/producto/${item.productSlug}`}
+              className="text-[0.75rem] font-extrabold uppercase tracking-[0.14em] text-[#8b909a] transition hover:text-primary"
+              translate="no"
+            >
+              {item.product}
+            </Link>
+            <h3 className="title-font m-0 text-[1.02rem] leading-[1.2] text-[#f2f2f2]">{item.label}</h3>
+          </div>
+          <span
+            className="rounded-[4px] px-2 py-1 text-[12px] font-black uppercase tracking-[0.1em]"
+            style={{ backgroundColor: familia.tint, color: familia.color }}
+          >
+            {item.ext}
+          </span>
+        </div>
 
-      <div className="grid gap-1">
-        <Link
-          to={`/producto/${item.productSlug}`}
-          className="text-[0.75rem] font-extrabold uppercase tracking-[0.14em] text-[#8b909a] transition hover:text-primary"
-          translate="no"
-        >
-          {item.product}
-        </Link>
-        <h3 className="title-font m-0 text-[1.02rem] leading-[1.2] text-[#f2f2f2]">{item.label}</h3>
-      </div>
-
-      <div className="mt-auto flex items-center justify-between gap-3 border-t border-[#232323] pt-3">
-        <span className="text-[0.75rem] text-[#8b909a]">{item.size || '—'}</span>
-        <DownloadButton item={item} familia={familia} downloadCta={downloadCta} onDownload={onDownload} />
+        <div className="mt-auto flex items-center justify-between gap-3 border-t border-[#232323] pt-3">
+          <span className="text-[0.75rem] text-[#8b909a]">{item.size || '—'}</span>
+          <DownloadButton item={item} familia={familia} downloadCta={downloadCta} onDownload={onDownload} />
+        </div>
       </div>
     </article>
   )
@@ -250,6 +255,7 @@ function SupportPage() {
   const pedirDescarga = (item) => {
     getSesionCacheada().then((sesion) => {
       if (sesion) {
+        olvidarIntento() // ya hay sesión y se lo lleva: no hay nada pendiente que ofrecer después
         abrirArchivo(item)
         return
       }

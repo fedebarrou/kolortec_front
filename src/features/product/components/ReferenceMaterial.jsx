@@ -1,6 +1,8 @@
 import { useState } from 'react'
 import Rail from '../../../shared/components/Rail'
 import { useLanguage } from '../../../shared/i18n/LanguageProvider'
+// Enlaces que salen de la API: sólo http(s), mailto:, tel: o rutas propias (nunca javascript:).
+import { safeHref } from '../../landing/_hero-renderer/cssSafe'
 
 /**
  * ReferenceMaterial — el material externo de un producto, como slides CON IMAGEN.
@@ -127,7 +129,7 @@ function ReferenceMaterial({ items }) {
           return (
             <a
               key={item.url}
-              href={item.url}
+              href={safeHref(item.url)}
               target="_blank"
               rel="noopener noreferrer"
               className="kt-rail-card kt-rail-card-media kt-reveal-item"

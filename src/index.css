@@ -132,6 +132,10 @@ html {
     --soft: #aeb2ba;
     --panel: #0d0d0e;
     --on-primary: #0b0b0b;
+    /* Texto de AYUDA al pie de un control (la bajada de un campo, «Sin contraseña…», el «o» de un separador):
+       más apagado que --soft pero legible, 6,0:1 sobre --control-bg. Lo declaró el ingreso (dic-2026, ra VIS-001)
+       para no sumar un gris suelto por componente. */
+    --help-ink: #8a8f98;
     /* Innovaciones de la ficha (InnovacionesGrilla), opción C1 del mockup 2026-10-21-innovaciones-imagen:
        fondo (panel2) y borde (--primary) del recuadro de detalle, imagen de la ficha (44) y del recuadro (84),
        piso del alto del recuadro y punto inactivo del carrusel (= --line-control, 3,8:1 sobre --bg: un control
@@ -565,6 +569,12 @@ html {
     .kt-marquee:hover .kt-marquee-track {
       animation-play-state: paused;
     }
+  }
+
+  /* Mientras se reproduce un reel la tira se frena: con el dedo no hay hover
+     que la pause y el video se iría de la pantalla girando. */
+  .kt-marquee[data-reproduciendo='true'] .kt-marquee-track {
+    animation-play-state: paused;
   }
 
   .kt-marquee-reverse .kt-marquee-track {

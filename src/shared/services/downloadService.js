@@ -135,10 +135,19 @@ function nombreSugerido(doc) {
  * crudo (que no manda ese header) y se ABREN en una pestaña — para una ficha
  * .pdf o una carta .csv eso es más bien lo que la gente espera.
  */
+/** La url de un documento viene de la API: sólo http(s) o una ruta propia. Nunca `javascript:` ni `data:`. */
+function urlSegura(url) {
+  if (typeof url !== 'string') return null
+  const limpia = url.trim()
+  // Sin caracteres de control: el navegador los descarta y `/\t/host` termina siendo `//host`.
+  if ([...limpia].some((c) => c.charCodeAt(0) < 32)) return null
+  return /^(?:https?:\/\/|\/(?![/\\]))/i.test(limpia) ? limpia : null
+}
+
 export function abrirArchivo(doc) {
-  if (!doc?.url || typeof document === 'undefined') return false
+  if (!urlSegura(doc?.url) || typeof document === 'undefined') return false
   const a = document.createElement('a')
-  a.href = doc.url
+  a.href = urlSegura(doc.url)
   a.download = nombreSugerido(doc)
   a.target = '_blank'
   a.rel = 'noopener noreferrer'
@@ -151,7 +160,7 @@ export function abrirArchivo(doc) {
 /** Props listos para un <a> real. Mismo criterio que `abrirArchivo`. */
 export function propsDeDescarga(doc) {
   return {
-    href: doc?.url || '#',
+    href: urlSegura(doc?.url) || '#',
     download: nombreSugerido(doc),
     target: '_blank',
     rel: 'noopener noreferrer',

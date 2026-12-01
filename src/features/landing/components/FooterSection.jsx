@@ -2,16 +2,22 @@ import { Link } from 'react-router-dom'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useFullBleed } from '../../../shared/hooks/useFullBleed'
 import ImageLightbox from '../../../shared/components/ImageLightbox'
+import IgTile from '../../../shared/components/IgTile'
+import { useReelTiles } from '../../../shared/hooks/useReelTiles'
 import { buildMarqueeLoop, marqueeDuration } from '../../../shared/utils/marquee'
 import { useMarqueeFill } from '../../../shared/hooks/useMarqueeFill'
 import { SOCIAL_LINKS } from '../../../shared/components/SocialLinks'
 import { useLanguage } from '../../../shared/i18n/LanguageProvider'
 import { useAuth } from '../../../shared/auth/AuthContext'
+import { useLoginDialog } from '../../../shared/auth/LoginDialogContext'
 import { getFooterData, getCategorias, getContactChannels, getDatosResponsable } from '../../../shared/services/contentService'
+// Enlaces que salen de la API: sólo http(s), mailto:, tel: o rutas propias (nunca javascript:).
+import { safeHref } from '../_hero-renderer/cssSafe'
 
 function FooterSection() {
   const { t } = useLanguage()
   const { user } = useAuth()
+  const { abrirLogin } = useLoginDialog()
   // Data-driven: partners (marcas) + galería salen de la cuenta en tiendita. Vacío → se ocultan
   // (antes usaba defaultLandingContent.footer → mostraba partners/imágenes hardcodeados siempre).
   // La TIRA DE MARCAS ya NO vive acá: se mudó a la home, justo debajo de "Querés
@@ -27,10 +33,13 @@ function FooterSection() {
   // copia que falló. Con loading=lazy las otras copias del loop fallaban recién
   // al entrar en pantalla y la tira pegaba un salto en el medio (joan REG-005).
   const [rotas, setRotas] = useState(() => new Set())
-  const galleryImages = useMemo(
-    () => footerData.gallery.filter((src) => !rotas.has(src)),
+  // Cada entrada es la url de una foto o { src, video } (un reel con su .mp4):
+  // la galería del pie reproduce los reels igual que la tira de Instagram.
+  const galeriaSana = useMemo(
+    () => footerData.gallery.filter((entrada) => !rotas.has(entrada?.src ?? entrada)),
     [footerData.gallery, rotas],
   )
+  const { items: galleryImages, activo, setActivo, desactivar, marcarVencido } = useReelTiles(galeriaSana)
   // Carrusel que gira (pedido del cliente: la galería del pie se mantiene como
   // estaba). El track se repite hasta llenar la pantalla (par de veces, por el
   // -50% del keyframe): con 3 o 4 fotos duplicar una sola vez dejaba media
@@ -113,25 +122,23 @@ function FooterSection() {
     <footer ref={footerRef} className="kt-footer">
       {galleryImages.length > 0 ? (
         <div className="kt-footer-gal">
-          <div ref={marqueeRef} className="kt-marquee" style={{ '--kt-marquee-duration': galleryDuration }}>
+          <div ref={marqueeRef} className="kt-marquee" data-reproduciendo={activo !== null ? 'true' : undefined} style={{ '--kt-marquee-duration': galleryDuration }}>
             <div className="kt-marquee-track">
-              {loopImages.map((src, index) => (
-                <button
-                  key={`${src}-${index}`}
-                  type="button"
-                  className="kt-marquee-item kt-marquee-item-footer m-0 cursor-pointer border-0 bg-transparent p-0"
-                  onClick={() => setLightboxIndex(index % galleryImages.length)}
-                  aria-label={`${t('footer.openImage', 'Abrir imagen')} ${(index % galleryImages.length) + 1}`}
-                >
-                  <img
-                    className="h-full w-full cursor-pointer object-cover"
-                    src={src}
-                    alt={t('a11y.footerAlt', 'Kolortec en acción')}
-                    loading="lazy"
-                    decoding="async"
-                    onError={() => setRotas((prev) => (prev.has(src) ? prev : new Set(prev).add(src)))}
-                  />
-                </button>
+              {loopImages.map((item, index) => (
+                <IgTile
+                  key={`${item.src}-${index}`}
+                  item={item}
+                  className="kt-marquee-item-footer"
+                  activo={activo === index}
+                  pausado={lightboxIndex >= 0}
+                  onActivar={() => setActivo(index)}
+                  onDesactivar={() => desactivar(index)}
+                  alt={t('a11y.footerAlt', 'Kolortec en acción')}
+                  ariaLabel={`${t('footer.openImage', 'Abrir imagen')} ${(index % galleryImages.length) + 1}`}
+                  onOpen={() => setLightboxIndex(index % galleryImages.length)}
+                  onVideoVencido={marcarVencido}
+                  onImgError={() => setRotas((prev) => (prev.has(item.src) ? prev : new Set(prev).add(item.src)))}
+                />
               ))}
             </div>
           </div>
@@ -162,7 +169,7 @@ function FooterSection() {
                 <li key={c.key}>
                   <strong>{c.label}</strong>
                   <a
-                    href={c.href}
+                    href={safeHref(c.href)}
                     target={c.href.startsWith('http') ? '_blank' : undefined}
                     rel={c.href.startsWith('http') ? 'noreferrer' : undefined}
                   >
@@ -220,7 +227,7 @@ function FooterSection() {
       <div className="kt-footer-legal">
         <p>{copyright}</p>
         <nav aria-label={t('footer.legalNav', 'Legales')}>
-          {user ? <Link to="/mis-datos">{t('header.myData', 'Mis datos')}</Link> : <Link to="/login">{t('header.loginAria', 'Iniciar sesión')}</Link>}
+          {user ? <Link to="/mis-datos">{t('header.myData', 'Mis datos')}</Link> : <Link to="/login" onClick={(e) => { e.preventDefault(); abrirLogin() }}>{t('header.loginAria', 'Iniciar sesión')}</Link>}
           <Link to="/contacto">{t('pageTitle.contact', 'Contacto')}</Link>
           <Link to="/privacidad">{t('footer.privacy', 'Privacidad')}</Link>
           <Link to="/terminos">{t('footer.terms', 'Términos')}</Link>

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import Seo from '../../../shared/seo/Seo'
 import { useAuth } from '../../../shared/auth/AuthContext'
-import { getGoogleAuthUrl } from '../../../shared/services/contentService'
+import { useLoginDialog } from '../../../shared/auth/LoginDialogContext'
 import {
   CANALES,
   cuerpoDeToggle,
@@ -117,6 +117,7 @@ function Ajuste({ canal, fila, destino, ocupado, sinDestino, onToggle }) {
 
 export default function MisDatosPage() {
   const { user, loading: authLoading } = useAuth()
+  const { abrirLogin } = useLoginDialog()
 
   const [estado, setEstado] = useState(null) // data de GET /me/consentimientos
   const [cargando, setCargando] = useState(false)
@@ -201,10 +202,8 @@ export default function MisDatosPage() {
         <button
           type="button"
           className={BTN_PRIMARY}
-          onClick={() => {
-            // Vuelve a /mis-datos (no a la home) una vez identificada.
-            window.location.href = getGoogleAuthUrl('/mis-datos')
-          }}
+          // El diálogo de ingreso (Google o código al mail): al entrar sigue en /mis-datos.
+          onClick={() => abrirLogin()}
         >
           Ingresar
         </button>

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { getProductReviews, submitProductReview } from '../../../shared/services/contentService'
+import { useLoginDialog } from '../../../shared/auth/LoginDialogContext'
 import { useAuth } from '../../../shared/auth/AuthContext'
 import Rail from '../../../shared/components/Rail'
 import { useLanguage } from '../../../shared/i18n/LanguageProvider'
@@ -104,6 +105,7 @@ function ReviewItem({ review, pending = false, pendingLabel }) {
 function ProductReviews({ productId }) {
   const { t } = useLanguage()
   const { user, loading: authLoading } = useAuth()
+  const { abrirLogin } = useLoginDialog()
   const [data, setData] = useState({ avgRating: 0, count: 0, reviews: [], mine: null })
   const [rating, setRating] = useState(5)
   const [comentario, setComentario] = useState('')
@@ -235,12 +237,13 @@ function ProductReviews({ productId }) {
             <p className="m-0 max-w-[52ch] text-[0.9rem] text-[#b8bec7]">
               {t('productDetail.reviews.loginPrompt', 'Los comentarios son de clientes registrados. Iniciá sesión para dejar el tuyo.')}
             </p>
-            <Link
-              to="/login"
-              className="rounded-[8px] border-2 border-white px-5 py-3 text-[0.75rem] font-extrabold uppercase tracking-[0.12em] text-white transition hover:bg-white hover:text-[#090909]"
+            <button
+              type="button"
+              onClick={() => abrirLogin()}
+              className="cursor-pointer bg-transparent rounded-[8px] border-2 border-white px-5 py-3 text-[0.75rem] font-extrabold uppercase tracking-[0.12em] text-white transition hover:bg-white hover:text-[#090909]"
             >
               {t('productDetail.reviews.loginCta', 'Iniciar sesión')}
-            </Link>
+            </button>
           </div>
         )}
       </div>

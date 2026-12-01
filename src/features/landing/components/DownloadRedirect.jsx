@@ -18,6 +18,15 @@ import { useLanguage } from '../../../shared/i18n/LanguageProvider'
  *   escanear el QR — botón "Descargar" explícito.
  * - target null    → error / QR sin destino.
  */
+/** ¿El destino es una dirección web normal? Cualquier otro esquema (javascript:, data:…) no se sigue. */
+function esHttp(destino) {
+  try {
+    return ['http:', 'https:'].includes(new URL(destino, window.location.origin).protocol)
+  } catch {
+    return false
+  }
+}
+
 function DownloadRedirect() {
   const { t } = useLanguage()
   const { id } = useParams()
@@ -55,7 +64,9 @@ function DownloadRedirect() {
     const t = window.setTimeout(() => {
       if (esProducto) {
         navigate(target)
-      } else {
+      } else if (esHttp(target)) {
+        // Sólo http(s): el destino viene de la API y un `javascript:` guardado en una fila vieja
+        // se ejecutaría en este dominio. El back ya lo rechaza al guardar; esto es el cinturón.
         window.location.href = target
       }
     }, 1000)
@@ -142,7 +153,7 @@ function DownloadRedirect() {
               </p>
             </div>
             <a
-              href={target}
+              href={esHttp(target) ? target : undefined}
               {...(esArchivo ? { download: '' } : {})}
               className="inline-flex items-center justify-center gap-2 rounded-full border border-primary bg-primary px-8 py-3 text-sm font-bold uppercase tracking-[0.08em] text-deep-black transition hover:opacity-90"
             >
