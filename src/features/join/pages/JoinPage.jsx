@@ -1,8 +1,10 @@
-import { Fragment, useEffect, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useLanguage } from '../../../shared/i18n/LanguageProvider'
 import { enviarConsultaPublica } from '../../../shared/services/contentService'
 import Seo from '../../../shared/seo/Seo'
+import { useMarcasAsociadas } from '../../../shared/hooks/useMarcasAsociadas'
+import { JoinPartnersAside, JoinPartnersMarquee } from '../components/JoinPartners'
 
 /**
  * Sumate a Kolortec — una sola pantalla para las dos formas de sumarse.
@@ -22,74 +24,6 @@ const TIPOS = [
   { id: 'web-rental', clave: 'join.tipos.rental', fallback: 'Rental' },
 ]
 
-/**
- * Un dominio es UNA sola palabra para el motor de línea. En la caja de partners
- * —tres columnas dentro de un aside de 360px— a 12px no entra entero, y sin
- * puntos de corte declarados el navegador lo parte por la mitad de una sílaba
- * ("ANDESLIGHTIN / G.CL"). Los <wbr> le dan los cortes que un dominio sí tiene:
- * los puntos. No cambia el texto ni cómo se copia; sólo dónde puede envolver.
- */
-function dominioConCortes(dominio) {
-  const partes = String(dominio || '').split('.')
-  return partes.map((parte, i) => (
-    i === partes.length - 1
-      ? parte
-      : <Fragment key={`${parte}-${i}`}>{parte}.<wbr /></Fragment>
-  ))
-}
-
-const PARTNERS = [
-  {
-    name: 'Sonora Pro Lighting',
-    domain: 'sonorapro.mx',
-    region: 'Mexico',
-    accent: '#f4df33',
-    url: 'https://example.com/sonora-pro',
-    mark: (
-      <>
-        <circle cx="12" cy="12" r="3.5" fill="currentColor" />
-        <g stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" fill="none">
-          <path d="M12 1.5v3M12 19.5v3M1.5 12h3M19.5 12h3M4.4 4.4l2.1 2.1M17.5 17.5l2.1 2.1M4.4 19.6l2.1-2.1M17.5 6.5l2.1-2.1" />
-        </g>
-      </>
-    ),
-  },
-  {
-    name: 'ProStage LATAM',
-    domain: 'prostagelatam.com.ar',
-    region: 'Argentina',
-    accent: '#9efad4',
-    url: 'https://example.com/prostage',
-    mark: (
-      <path d="M3 20l9-15 9 15H3z" stroke="currentColor" strokeWidth="1.7" fill="none" strokeLinejoin="round" />
-    ),
-  },
-  {
-    name: 'Espectro Brasil',
-    domain: 'espectro.com.br',
-    region: 'Brasil',
-    accent: '#a9c4ff',
-    url: 'https://example.com/espectro',
-    mark: (
-      <g stroke="currentColor" strokeWidth="1.5" fill="none" strokeLinecap="round">
-        <path d="M2 12c2.5-4 5-4 7.5 0s5 4 7.5 0S22 8 22 8" />
-        <path d="M2 17c2.5-4 5-4 7.5 0s5 4 7.5 0S22 13 22 13" opacity="0.5" />
-        <path d="M2 7c2.5-4 5-4 7.5 0s5 4 7.5 0S22 3 22 3" opacity="0.5" />
-      </g>
-    ),
-  },
-  {
-    name: 'Andes Lighting Co.',
-    domain: 'andeslighting.cl',
-    region: 'Chile',
-    accent: '#ffb37a',
-    url: 'https://example.com/andes',
-    mark: (
-      <path d="M2 20l5.5-10 3.5 5 3-6 8 11H2z" stroke="currentColor" strokeWidth="1.6" fill="none" strokeLinejoin="round" />
-    ),
-  },
-]
-
 function JoinPage() {
   const { t } = useLanguage()
   const [form, setForm] = useState({ nombre: '', apellido: '', telefono: '', email: '', mensaje: '' })
@@ -97,20 +31,12 @@ function JoinPage() {
   const [tipo, setTipo] = useState(TIPOS[0].id)
   const [enviando, setEnviando] = useState(false)
   const [error, setError] = useState(null)
-  const [partnerIndex, setPartnerIndex] = useState(0)
-  const [partnerPaused, setPartnerPaused] = useState(false)
+  // Marcas asociadas REALES de la cuenta (las mismas de la portada). Vacío mientras carga / sin marcas / API caída → no se dibuja el bloque.
+  const { marcas } = useMarcasAsociadas()
 
   useEffect(() => {
     window.scrollTo({ top: 0, behavior: 'auto' })
   }, [])
-
-  useEffect(() => {
-    if (partnerPaused) return undefined
-    const id = setInterval(() => {
-      setPartnerIndex((i) => (i + 1) % PARTNERS.length)
-    }, 4200)
-    return () => clearInterval(id)
-  }, [partnerPaused])
 
   const esRental = tipo === 'web-rental'
   const eyebrow = t('join.eyebrow', 'Sumate a Kolortec')
@@ -118,8 +44,6 @@ function JoinPage() {
   const subtitle = esRental
     ? t('join.subtitleRental', 'Contanos tu proyecto y lo iluminamos juntos. Nuestro equipo se pone en contacto en las próximas 48 horas hábiles.')
     : t('join.subtitleDistribuidor', 'Completá el formulario y nuestro equipo comercial se va a poner en contacto en las próximas 48 horas hábiles.')
-  const visitSiteLabel = t('distributors.visitSite', 'Visitar sitio')
-  const networkTitle = t('distributors.networkTitle', 'Distribuidores autorizados')
 
   const labels = {
     nombre: t('distributors.fields.nombre', 'Nombre'),
@@ -341,164 +265,10 @@ function JoinPage() {
         </form>
       )}
 
-        <aside className="hidden xl:block xl:sticky xl:top-24">
-          <div
-            className="rounded-[6px] border border-white/15 bg-[#0a0a0a] p-6"
-            onMouseEnter={() => setPartnerPaused(true)}
-            onMouseLeave={() => setPartnerPaused(false)}
-          >
-            <h3 className="title-font mb-6 m-0 text-[0.78rem] font-black uppercase tracking-[0.18em] text-white/70">
-              {networkTitle}
-            </h3>
-
-            {(() => {
-              const total = PARTNERS.length
-              const prevIdx = (partnerIndex - 1 + total) % total
-              const nextIdx = (partnerIndex + 1) % total
-              const activeP = PARTNERS[partnerIndex]
-              const prevP = PARTNERS[prevIdx]
-              const nextP = PARTNERS[nextIdx]
-
-              const renderSibling = (p, targetIdx) => (
-                <button
-                  type="button"
-                  onClick={() => setPartnerIndex(targetIdx)}
-                  aria-label={`${visitSiteLabel}: ${p.name}`}
-                  className="group flex min-w-0 flex-col items-center text-center text-white/35 transition-colors hover:text-white/75"
-                >
-                  <span
-                    aria-hidden="true"
-                    className="mb-3 grid h-11 w-11 place-items-center rounded-full border border-white/15 bg-white/[0.03] transition-transform group-hover:scale-[1.05]"
-                  >
-                    <svg viewBox="0 0 24 24" className="h-5 w-5">
-                      {p.mark}
-                    </svg>
-                  </span>
-                  <span className="title-font text-[0.75rem] font-black uppercase leading-[1.1] tracking-[0.14em] break-words">
-                    {p.name}
-                  </span>
-                  {/* El dominio ya NO se recorta. A 12px (el piso) ninguno de
-                      los dominios largos entraba en una columna de 74px y el
-                      `truncate` los dejaba en "SONORAP…": justo el dato que
-                      identifica al partner. Ahora envuelve como ya envuelve el
-                      nombre de al lado (`break-words`), y el tracking baja de
-                      0.16em a 0.02em — a 12px esa separación sola sumaba 1,9px
-                      por caracter, casi 40px en un dominio largo. */}
-                  <span className="mt-1.5 max-w-full font-mono text-[0.75rem] uppercase leading-[1.3] tracking-normal text-[#5e636c] [overflow-wrap:anywhere] group-hover:text-[#828893] transition-colors">
-                    {dominioConCortes(p.domain)}
-                  </span>
-                </button>
-              )
-
-              return (
-                <div className="grid grid-cols-[1fr_auto_1.25fr_auto_1fr] items-start gap-0.5">
-                  {renderSibling(prevP, prevIdx)}
-
-                  <span aria-hidden="true" className="self-stretch w-px bg-white/10" />
-
-                  <a
-                    key={`partner-slide-${partnerIndex}`}
-                    href={activeP.url}
-                    target="_blank"
-                    rel="noreferrer"
-                    aria-label={`${visitSiteLabel}: ${activeP.name} (${activeP.region})`}
-                    className="kt-partner-slide group flex min-w-0 flex-col items-center text-center"
-                  >
-                    <span
-                      aria-hidden="true"
-                      className="mb-3 grid h-14 w-14 place-items-center rounded-full border transition-transform group-hover:scale-[1.06]"
-                      style={{
-                        color: activeP.accent,
-                        borderColor: `${activeP.accent}66`,
-                        backgroundColor: `${activeP.accent}14`,
-                      }}
-                    >
-                      <svg viewBox="0 0 24 24" className="h-7 w-7">
-                        {activeP.mark}
-                      </svg>
-                    </span>
-                    <span className="title-font text-[0.92rem] font-black uppercase leading-[1.05] tracking-[0.16em] text-white break-words">
-                      {activeP.name}
-                    </span>
-                    <span
-                      className="mt-1.5 max-w-full font-mono text-[0.75rem] uppercase leading-[1.3] tracking-normal [overflow-wrap:anywhere]"
-                      style={{ color: activeP.accent }}
-                    >
-                      {dominioConCortes(activeP.domain)}
-                    </span>
-                  </a>
-
-                  <span aria-hidden="true" className="self-stretch w-px bg-white/10" />
-
-                  {renderSibling(nextP, nextIdx)}
-                </div>
-              )
-            })()}
-
-            <div className="mt-5 flex items-center justify-center gap-2 pt-2">
-              {PARTNERS.map((p, i) => (
-                <button
-                  key={`partner-dot-${p.name}`}
-                  type="button"
-                  aria-label={`${visitSiteLabel}: ${p.name}`}
-                  aria-current={i === partnerIndex || undefined}
-                  onClick={() => setPartnerIndex(i)}
-                  className={`h-1.5 rounded-full transition-all ${
-                    i === partnerIndex ? 'w-6 bg-primary' : 'w-1.5 bg-white/20 hover:bg-white/40'
-                  }`}
-                />
-              ))}
-            </div>
-          </div>
-        </aside>
+        <JoinPartnersAside marcas={marcas} />
       </div>
 
-      <div className="kt-reveal mt-auto -mx-6 pt-16 xl:hidden">
-        <div
-          className="kt-marquee border-y border-[rgba(244,223,51,0.18)] bg-[#070707]"
-          style={{ '--kt-marquee-duration': '50s' }}
-        >
-          <div className="kt-marquee-track" style={{ '--kt-marquee-gap': '0px' }}>
-            {[...PARTNERS, ...PARTNERS].map((p, i) => {
-              const isClone = i >= PARTNERS.length
-              return (
-                <a
-                  key={`${p.name}-${i}`}
-                  href={p.url}
-                  target={isClone ? undefined : '_blank'}
-                  rel={isClone ? undefined : 'noreferrer'}
-                  aria-label={isClone ? undefined : `${visitSiteLabel}: ${p.name} (${p.region})`}
-                  aria-hidden={isClone || undefined}
-                  tabIndex={isClone ? -1 : 0}
-                  className="kt-marquee-item group inline-flex h-[88px] shrink-0 items-center gap-4 whitespace-nowrap border-l border-[rgba(244,223,51,0.18)] px-6 transition hover:bg-[#0d0d0d] sm:gap-5 sm:px-8"
-                >
-                  <span
-                    aria-hidden="true"
-                    className="grid h-12 w-12 shrink-0 place-items-center rounded-[12px] border transition group-hover:scale-[1.06]"
-                    style={{
-                      color: p.accent,
-                      borderColor: `${p.accent}55`,
-                      backgroundColor: `${p.accent}14`,
-                    }}
-                  >
-                    <svg viewBox="0 0 24 24" aria-hidden="true" className="h-7 w-7">
-                      {p.mark}
-                    </svg>
-                  </span>
-                  <span className="flex flex-col items-start gap-1">
-                    <span className="title-font text-[1.05rem] uppercase leading-[1] tracking-[0.08em] text-white">
-                      {p.name}
-                    </span>
-                    <span className="font-mono text-[0.75rem] uppercase tracking-[0.18em] text-[#7a818c]">
-                      {p.domain}
-                    </span>
-                  </span>
-                </a>
-              )
-            })}
-          </div>
-        </div>
-      </div>
+      <JoinPartnersMarquee marcas={marcas} />
     </section>
   )
 }

@@ -1155,6 +1155,18 @@ export async function getFooterData() {
 }
 
 /**
+ * getMarcasAsociadas()
+ * Las «Marcas asociadas» de la cuenta (/public/marcas), mapeadas igual que en la tira de la portada
+ * (mapMarcasToClientLogos): { name, logo, link, escala }, en el orden del panel. Comparte la promesa cacheada de
+ * fetchWithFallback con getLandingContent/getFooterData, así que no hay un pedido de más. El back ya sólo manda las
+ * habilitadas (PublicWebController::marcas, enabled = true). Si no hay marcas o la API falla devuelve [] — nunca ejemplos.
+ */
+export async function getMarcasAsociadas() {
+  const raw = await fetchWithFallback('/public/marcas', null)
+  return mapMarcasToClientLogos(Array.isArray(raw) ? [...raw] : null)
+}
+
+/**
  * getGuideBySlug(slug)
  * Busca una nota por slug. Primero en las guías (/public/blog?tipo=guia); si no
  * está, pide el post por slug directo.

@@ -300,11 +300,6 @@ export const translations = {
       submittedBody:
         'Thanks for your interest. We will be in touch shortly through the email and phone you provided.',
       back: 'Back to home',
-      networkEyebrow: 'Official network',
-      networkTitle: 'Trusted distributors',
-      networkBlurb:
-        'Authorized partners with stock, technical support, and live demos of our full catalog.',
-      visitSite: 'Visit site',
     },
     rentals: {
       eyebrow: 'Rental Program',
@@ -396,6 +391,10 @@ export const translations = {
       subtitleDistribuidor: 'Fill in the form and our sales team will get in touch within the next 48 business hours.',
       tipoLabel: 'How do you want to join?',
       enviando: 'Sending…',
+      partnersVer: 'See brand',
+      partnersVisitar: 'Visit site',
+      partnersMarca: 'Brand',
+      partnersDe: 'of',
       error: 'We could not send your request. Please try again in a moment.',
       tipos: {
         distribuidor: 'Distributor',
@@ -952,11 +951,6 @@ export const translations = {
       submittedBody:
         'Gracias por tu interes en sumarte. Vamos a estar contactandote pronto al email y telefono que dejaste.',
       back: 'Volver al inicio',
-      networkEyebrow: 'Red oficial',
-      networkTitle: 'Distribuidores autorizados',
-      networkBlurb:
-        'Partners con stock, soporte tecnico y demos en vivo de todo el catalogo Kolortec.',
-      visitSite: 'Visitar sitio',
     },
     rentals: {
       eyebrow: 'Programa de rental',
@@ -1049,6 +1043,10 @@ export const translations = {
       subtitleDistribuidor: 'Completá el formulario y nuestro equipo comercial se va a poner en contacto en las próximas 48 horas hábiles.',
       tipoLabel: '¿Cómo querés sumarte?',
       enviando: 'Enviando…',
+      partnersVer: 'Ver marca',
+      partnersVisitar: 'Visitar sitio',
+      partnersMarca: 'Marca',
+      partnersDe: 'de',
       error: 'No pudimos enviar tu solicitud. Probá de nuevo en un momento.',
       tipos: {
         distribuidor: 'Distribuidor',

@@ -1,9 +1,11 @@
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useLanguage } from '../../../shared/i18n/LanguageProvider'
 import { buildMarqueeLoop, marqueeDuration } from '../../../shared/utils/marquee'
 import { useMarqueeFill } from '../../../shared/hooks/useMarqueeFill'
 import { medirLogo, proporcionNatural } from '../../../shared/utils/marcas-tamano'
 import { decidirNombreMarca } from '../../../shared/utils/marcas-nombre'
+import { enlaceSeguro } from '../../../shared/utils/marcas-asociadas'
+import { anotarProporcion, useProporcion } from '../../../shared/hooks/useLogoMarca'
 
 /**
  * PartnersStrip — la tira de marcas que trabajan con Kolortec.
@@ -37,25 +39,8 @@ function renderShape(shape, index) {
   }
 }
 
-// Proporción natural ya medida por logo, COMPARTIDA entre todas las copias. La tira
-// REPITE cada marca varias veces y el loop sólo es invisible si cada copia mide
-// exactamente lo mismo que las demás en todo momento. Antes cada copia guardaba su
-// propia medida al cargar SU imagen — y las copias son loading=lazy: las que están
-// fuera de pantalla no cargan, se quedaban con otro ancho y la vuelta del keyframe
-// caía corrida (hasta ~100px: el «corte» entre el fin y el inicio). Ahora la primera
-// copia que carga avisa y TODAS toman la medida final en el mismo render.
-const proporciones = new Map()
-const oyentes = new Set()
-const suscribir = (fn) => {
-  oyentes.add(fn)
-  return () => oyentes.delete(fn)
-}
-function anotarProporcion(src, r) {
-  if (proporciones.get(src) === r) return
-  proporciones.set(src, r)
-  oyentes.forEach((fn) => fn())
-}
-const useProporcion = (src) => useSyncExternalStore(suscribir, () => proporciones.get(src) ?? null, () => null)
+// La proporción natural ya medida por logo vive en shared/hooks/useLogoMarca.js: la comparten todas las copias de la tira
+// (el loop sólo es invisible si cada copia mide lo mismo que las demás) y también /sumate.
 
 /**
  * El logo ya no mide un alto fijo: se iguala por ÁREA con medirLogo() (la misma
@@ -156,16 +141,18 @@ function PartnersStrip({ logos }) {
             // Una marca SIN logo ni shapes no tiene otra cosa que mostrar: conserva su nombre aunque sea 'no'.
             // La decisión vive en shared/utils/marcas-nombre.js (pura, probada por scripts/check-marcas-nombre.mjs).
             const { mostrarNombre, itemClass, alt, title, ariaLabel } = decidirNombreMarca(logo)
+            // Sólo http(s) y sin usuario/clave en la URL: el link lo escribe quien carga la marca en el panel.
+            const href = enlaceSeguro(logo.link)
             const contenido = (
               <>
                 <Mark logo={logo} alt={alt} cargarYa={cerca} />
                 {mostrarNombre && <span>{logo.name}</span>}
               </>
             )
-            return logo.link ? (
+            return href ? (
               <a
                 key={`${logo.name}-${index}`}
-                href={logo.link}
+                href={href}
                 target="_blank"
                 rel="noreferrer noopener"
                 className={itemClass}
