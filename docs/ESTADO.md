@@ -1,10 +1,31 @@
-# Estado de kolortec — al 2026-11-21
+# Estado de kolortec — al 2026-12-02
 
 > Foto del día. Lo que cambia seguido (deploys, pendientes de producción) vive en tiendita:
 > `tiendita-back/docs/BITACORA.md` y `tiendita-back/docs/PENDIENTES-VPS.md`.
 
 ## En producción
 
+- **Código desplegado:** `10795d5` (main), el 2026-12-02 13:23Z, deploy **20261202**, junto con el back de tiendita `e6473838`
+  (trae los endpoints del ingreso de clientes). Sólo `kolortec_web`, `--no-deps`, sin `--remove-orphans`. Trae los reels a la
+  vista, el ingreso en un diálogo con código al mail, la sesión que se renueva y las **cabeceras de seguridad** de
+  `deploy/nginx-spa.conf` (`server_tokens off`). **Suite completa SÍ** (lint + build + 22 checks, en local). Kit y salidas:
+  `tiendita/_wt/login-clientes-back/docs/deploy/kit-20261202/`. Antes de tocar: `/opt/kolortec` = `git archive 0899c8a`
+  (694 de 694 por sha256). tgz `git -c core.autocrlf=false archive 10795d5` (67.950.078 B, sha256 `d2a4e2ca…`, igual local y
+  VPS); árbol nuevo = 704 archivos, 0 CRLF. Imagen `7946ebf043ee` (antes `31c4a6ac794b`, etiquetada `kolortec-web:pre-20261202`).
+  `nginx -T` de la imagen nueva OK antes del up; restarts 0; `nginx -t` OK. **Contra el contenedor**, `/` y el asset traen las 4
+  cabeceras. **Desde afuera** (13:23Z): `/?preview=x` y `/assets/index-B1MqMrR3.js` con `Server: nginx` (antes `nginx/1.31.9`)
+  y 4/4: `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`,
+  `Content-Security-Policy: frame-ancestors 'self' https://soytiendita.store`, `Strict-Transport-Security: max-age=15552000`
+  (antes 0/4). `/` sin preview sigue siendo el cartel de Caddy (1510 B, sin esas cabeceras: la cuenta no está publicada).
+  El back nuevo rechaza `POST /api/public/auth/refresh` sin `X-Account-Host` (401 → 403). **No se abrió en un navegador
+  contra producción ni se probó el ingreso real** (Google ni código al mail).
+  **Rollback 20261202:** `docker tag kolortec-web:pre-20261202 kolortec-web:latest && cd /opt/kolortec/deploy && docker compose
+  up -d --no-deps --no-build --force-recreate kolortec_web`, y después `mv /opt/kolortec /opt/kolortec.fallido-20261202 && mv
+  /opt/kolortec.prev-20261202 /opt/kolortec` (vuelve a `31c4a6ac794b` = `0899c8a`, que pide `index-BqdQkDPx.js`). Desde el kit:
+  `3-deploy.sh rollback kolortec` y después `rollback arbol-kolortec`.
+- **Pendiente de Fedev:** decidir `stock.cantidad_publica` de kolortec en el panel (hoy en `true`: el catálogo público sigue
+  mandando la cantidad exacta).
+- **Deploy anterior (20261120c):**
 - **Código desplegado:** `0899c8a` (main), el 2026-11-21 02:50Z, deploy **20261120c** (tercero de la jornada del 20-nov;
   sólo `kolortec_web`, `--no-deps`, sin `--remove-orphans`). Trae `0899c8a`: «Guía de mantenimiento» lleva al blog;
   `/garantias` deja de ser página y redirige a `/soporte/guias` (`App.jsx` + `location = /garantias { return 301
