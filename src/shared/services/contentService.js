@@ -1162,8 +1162,15 @@ export async function getFooterData() {
  * habilitadas (PublicWebController::marcas, enabled = true). Si no hay marcas o la API falla devuelve [] — nunca ejemplos.
  */
 export async function getMarcasAsociadas() {
-  const raw = await fetchWithFallback('/public/marcas', null)
-  return mapMarcasToClientLogos(Array.isArray(raw) ? [...raw] : null)
+  // El web-config viaja para «Nombre de la marca» (name_position): la tira de /sumate se ve igual que la de la portada.
+  const [raw, webConfig] = await Promise.all([
+    fetchWithFallback('/public/marcas', null),
+    fetchWithFallback(webConfigPath(), null),
+  ])
+  return mapMarcasToClientLogos(
+    Array.isArray(raw) ? [...raw] : null,
+    normalizarNamePosition(webConfig?.section_card_styles?.marcas?.name_position),
+  )
 }
 
 /**

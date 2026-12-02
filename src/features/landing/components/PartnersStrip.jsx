@@ -5,7 +5,7 @@ import { useMarqueeFill } from '../../../shared/hooks/useMarqueeFill'
 import { medirLogo, proporcionNatural } from '../../../shared/utils/marcas-tamano'
 import { decidirNombreMarca } from '../../../shared/utils/marcas-nombre'
 import { enlaceSeguro } from '../../../shared/utils/marcas-asociadas'
-import { anotarProporcion, useProporcion } from '../../../shared/hooks/useLogoMarca'
+import { anotarLogoRoto, anotarProporcion, useLogoRoto, useProporcion } from '../../../shared/hooks/useLogoMarca'
 
 /**
  * PartnersStrip — la tira de marcas que trabajan con Kolortec.
@@ -66,6 +66,7 @@ function Mark({ logo, alt = '', cargarYa = false }) {
           const r = proporcionNatural(e.currentTarget.naturalWidth, e.currentTarget.naturalHeight)
           if (r) anotarProporcion(src, r)
         }}
+        onError={() => anotarLogoRoto(src)}
       />
     )
   }
@@ -77,6 +78,53 @@ function Mark({ logo, alt = '', cargarYa = false }) {
     )
   }
   return null
+}
+
+/**
+ * Un item de la tira. Las copias (todo lo que viene después del set base) siguen siendo un LINK —con la tira
+ * repetida son la mayor parte de lo que se ve girando: dejarlas muertas al click era peor—, pero salen del orden
+ * de tabulación y se marcan aria-hidden para no leerse N veces.
+ *
+ * «Nombre de la marca» (section_card_styles.marcas.name_position, panel de Mi web):
+ *   'no'     → sólo el logo; el nombre pasa a ser el alt del logo + el title/aria-label del link
+ *   'abajo'  → columna, el nombre chico debajo (mockup 2026-10-20, opción C)
+ *   'derecha' o sin valor → como siempre (nombre a la derecha del logo)
+ * Una marca SIN logo ni shapes no tiene otra cosa que mostrar: conserva su nombre aunque sea 'no'. La decisión vive
+ * en shared/utils/marcas-nombre.js (pura, probada por scripts/check-marcas-nombre.mjs).
+ *
+ * Logo que dio error (404, archivo borrado): se anota en el registro compartido y todas sus copias pasan a tratarse
+ * como una marca sin logo —queda el nombre, nunca el ícono de imagen rota— (REG-003; antes sólo lo hacía /sumate).
+ */
+function ItemMarca({ marca, duplicado, cargarYa }) {
+  const roto = useLogoRoto(marca.logo)
+  const logo = roto ? { ...marca, logo: null } : marca
+  const { mostrarNombre, itemClass, alt, title, ariaLabel } = decidirNombreMarca(logo)
+  // Sólo http(s) y sin usuario/clave en la URL: el link lo escribe quien carga la marca en el panel.
+  const href = enlaceSeguro(logo.link)
+  const contenido = (
+    <>
+      <Mark logo={logo} alt={alt} cargarYa={cargarYa} />
+      {mostrarNombre && <span>{logo.name}</span>}
+    </>
+  )
+  return href ? (
+    <a
+      href={href}
+      target="_blank"
+      rel="noreferrer noopener"
+      className={itemClass}
+      title={title}
+      aria-label={ariaLabel}
+      aria-hidden={duplicado ? 'true' : undefined}
+      tabIndex={duplicado ? -1 : undefined}
+    >
+      {contenido}
+    </a>
+  ) : (
+    <span className={itemClass} title={title} aria-hidden={duplicado ? 'true' : undefined}>
+      {contenido}
+    </span>
+  )
 }
 
 function PartnersStrip({ logos }) {
@@ -117,6 +165,29 @@ function PartnersStrip({ logos }) {
     return () => io.disconnect()
   }, [cerca, hayMarcas])
 
+  // Teclado: el set base (el único tabulable) puede estar fuera de la ventana de la tira mientras gira. Al enfocar un
+  // link con el teclado se frena el giro y se lleva ESE item al centro; al salir el foco de la tira vuelve a girar.
+  // Con el mouse (:focus-visible no aplica) no se mueve nada.
+  const alEnfocar = (e) => {
+    const item = e.target.closest?.('a')
+    const pista = e.currentTarget.querySelector('.kt-marquee-track')
+    if (!item || !pista || !item.matches(':focus-visible')) return
+    // El navegador ya desplazó el contenedor (overflow:hidden) para mostrar el link: se anula, o se suma al traslado.
+    e.currentTarget.scrollLeft = 0
+    const dentro = item.getBoundingClientRect().left - pista.getBoundingClientRect().left
+    const x = Math.max(0, dentro - (e.currentTarget.clientWidth - item.offsetWidth) / 2)
+    pista.style.animation = 'none'
+    pista.style.transform = `translateX(${-x}px)`
+  }
+  const alDesenfocar = (e) => {
+    if (e.currentTarget.contains(e.relatedTarget)) return
+    const pista = e.currentTarget.querySelector('.kt-marquee-track')
+    if (!pista) return
+    e.currentTarget.scrollLeft = 0
+    pista.style.animation = ''
+    pista.style.transform = ''
+  }
+
   if (!hayMarcas) return null
 
   return (
@@ -126,54 +197,12 @@ function PartnersStrip({ logos }) {
       className="kt-partners-strip w-full bg-[#050505] px-6 pb-[clamp(56px,7vw,96px)] lg:px-40"
       aria-label={t('landing.partners.aria', 'Marcas que trabajan con Kolortec')}
     >
-      <div ref={marqueeRef} className="kt-marquee kt-marquee-reverse" style={{ '--kt-marquee-duration': duration }}>
+      <div ref={marqueeRef} className="kt-marquee kt-marquee-reverse" style={{ '--kt-marquee-duration': duration }} onFocus={alEnfocar} onBlur={alDesenfocar}>
         <div className="kt-marquee-track">
-          {loop.map((logo, index) => {
-            // Copia = todo lo que viene después del set base. Sigue siendo un LINK
-            // (con la tira repetida, las copias son la mayor parte de lo que se ve
-            // girando: dejarlas muertas al click era peor), pero sale del orden de
-            // tabulación y se marca aria-hidden para no leerse N veces.
-            const duplicado = index >= clientLogos.length
-            // «Nombre de la marca» (section_card_styles.marcas.name_position, panel de Mi web):
-            //   'no'     → sólo el logo; el nombre pasa a ser el alt del logo + el title/aria-label del link
-            //   'abajo'  → columna, el nombre chico debajo (mockup 2026-10-20, opción C)
-            //   'derecha' o sin valor → como siempre (nombre a la derecha del logo)
-            // Una marca SIN logo ni shapes no tiene otra cosa que mostrar: conserva su nombre aunque sea 'no'.
-            // La decisión vive en shared/utils/marcas-nombre.js (pura, probada por scripts/check-marcas-nombre.mjs).
-            const { mostrarNombre, itemClass, alt, title, ariaLabel } = decidirNombreMarca(logo)
-            // Sólo http(s) y sin usuario/clave en la URL: el link lo escribe quien carga la marca en el panel.
-            const href = enlaceSeguro(logo.link)
-            const contenido = (
-              <>
-                <Mark logo={logo} alt={alt} cargarYa={cerca} />
-                {mostrarNombre && <span>{logo.name}</span>}
-              </>
-            )
-            return href ? (
-              <a
-                key={`${logo.name}-${index}`}
-                href={href}
-                target="_blank"
-                rel="noreferrer noopener"
-                className={itemClass}
-                title={title}
-                aria-label={ariaLabel}
-                aria-hidden={duplicado ? 'true' : undefined}
-                tabIndex={duplicado ? -1 : undefined}
-              >
-                {contenido}
-              </a>
-            ) : (
-              <span
-                key={`${logo.name}-${index}`}
-                className={itemClass}
-                title={title}
-                aria-hidden={duplicado ? 'true' : undefined}
-              >
-                {contenido}
-              </span>
-            )
-          })}
+          {loop.map((marca, index) => (
+            // Copia = todo lo que viene después del set base (ver ItemMarca).
+            <ItemMarca key={`${marca.name}-${index}`} marca={marca} duplicado={index >= clientLogos.length} cargarYa={cerca} />
+          ))}
         </div>
       </div>
     </section>

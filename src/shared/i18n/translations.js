@@ -391,10 +391,6 @@ export const translations = {
       subtitleDistribuidor: 'Fill in the form and our sales team will get in touch within the next 48 business hours.',
       tipoLabel: 'How do you want to join?',
       enviando: 'Sending…',
-      partnersVer: 'See brand',
-      partnersVisitar: 'Visit site',
-      partnersMarca: 'Brand',
-      partnersDe: 'of',
       error: 'We could not send your request. Please try again in a moment.',
       tipos: {
         distribuidor: 'Distributor',
@@ -1043,10 +1039,6 @@ export const translations = {
       subtitleDistribuidor: 'Completá el formulario y nuestro equipo comercial se va a poner en contacto en las próximas 48 horas hábiles.',
       tipoLabel: '¿Cómo querés sumarte?',
       enviando: 'Enviando…',
-      partnersVer: 'Ver marca',
-      partnersVisitar: 'Visitar sitio',
-      partnersMarca: 'Marca',
-      partnersDe: 'de',
       error: 'No pudimos enviar tu solicitud. Probá de nuevo en un momento.',
       tipos: {
         distribuidor: 'Distribuidor',

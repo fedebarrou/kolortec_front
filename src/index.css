@@ -567,6 +567,12 @@ html {
     }
   }
 
+  /* Teclado: con un foco VISIBLE adentro la tira se frena (fuera del media de hover: un teclado no depende del puntero).
+     :focus-visible y no :focus-within: el foco que deja un click con el mouse no tiene que dejarla parada. */
+  .kt-marquee:has(:focus-visible) .kt-marquee-track {
+    animation-play-state: paused;
+  }
+
   .kt-marquee-reverse .kt-marquee-track {
     animation-direction: reverse;
   }
@@ -641,6 +647,13 @@ html {
   }
 
   .kt-marquee-item-clientlogo:hover {
+    color: rgba(255, 255, 255, 0.78);
+  }
+
+  /* Foco visible hacia ADENTRO: .kt-marquee es overflow:hidden y cortaría un contorno por fuera. */
+  .kt-marquee-item-clientlogo:focus-visible {
+    outline: 2px solid var(--primary);
+    outline-offset: -4px;
     color: rgba(255, 255, 255, 0.78);
   }
 
@@ -3589,27 +3602,6 @@ html {
     to {
       opacity: 1;
       transform: translateX(0);
-    }
-  }
-
-  @keyframes kt-partner-slide-in {
-    0% {
-      opacity: 0;
-      transform: translateY(6px);
-    }
-    100% {
-      opacity: 1;
-      transform: translateY(0);
-    }
-  }
-
-  .kt-partner-slide {
-    animation: kt-partner-slide-in 360ms ease-out both;
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    .kt-partner-slide {
-      animation: none !important;
     }
   }
 

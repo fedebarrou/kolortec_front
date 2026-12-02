@@ -4,7 +4,7 @@ import { useLanguage } from '../../../shared/i18n/LanguageProvider'
 import { enviarConsultaPublica } from '../../../shared/services/contentService'
 import Seo from '../../../shared/seo/Seo'
 import { useMarcasAsociadas } from '../../../shared/hooks/useMarcasAsociadas'
-import { JoinPartnersAside, JoinPartnersMarquee } from '../components/JoinPartners'
+import PartnersStrip from '../../landing/components/PartnersStrip'
 
 /**
  * Sumate a Kolortec — una sola pantalla para las dos formas de sumarse.
@@ -96,16 +96,18 @@ function JoinPage() {
   const labelClass = 'mb-1.5 block text-[0.75rem] font-extrabold uppercase tracking-[0.14em] text-[#cfd4dc]'
 
   return (
-    <section className="flex min-h-screen flex-col bg-[#050505] px-6 py-[clamp(56px,8vw,96px)] lg:px-40">
+    <section className="flex min-h-screen flex-col bg-[#050505] px-6 pt-[clamp(56px,8vw,96px)] lg:px-40">
       <Seo
         title={t('seo.joinTitle', 'Sumate a Kolortec · Distribuidores y Rental')}
         description={t('seo.joinDesc', 'Sumate a Kolortec como distribuidor o presentá tu proyecto de rental. Línea propia con respaldo, márgenes y soporte local.')}
         path="/sumate"
       />
-      <div className="kt-reveal mb-8 grid max-w-[760px] gap-3">
+      <div className="kt-reveal mx-auto mb-8 grid w-full max-w-[760px] justify-items-center gap-3 text-center">
         <div className="flex items-center gap-2">
           <span aria-hidden="true" className="block h-[2px] w-8 bg-primary" />
           <span className="text-[0.75rem] font-black uppercase tracking-[0.22em] text-primary">{eyebrow}</span>
+          {/* Rayita espejo: con una sola, el texto queda corrido del eje del título centrado. */}
+          <span aria-hidden="true" className="block h-[2px] w-8 bg-primary" />
         </div>
         <h1 className="title-font m-0 inline-flex items-baseline gap-[0.08em] text-[clamp(2.4rem,6vw,4.6rem)] leading-[1.02]">
           {title}
@@ -114,16 +116,10 @@ function JoinPage() {
         <p className="m-0 max-w-[68ch] text-[#b7bbc4] leading-[1.55]">{subtitle}</p>
       </div>
 
-      {/* La columna doble arranca en xl y no en lg. A 1024 el aside se lleva
-          360 de los 704 utiles y al formulario le quedaban 288: las dos
-          pestanas de arriba quedaban de 107px y "Distribuidor" se salia del
-          pill (el texto es casi negro, asi que afuera del amarillo no se lee),
-          y los campos en md:grid-cols-2 caian a 138px cada uno. Entre 1024 y
-          1279 el formulario se queda con el ancho completo y los partners se
-          ven en la tira de abajo, que ya existia para mobile. */}
-      <div className="grid items-start gap-10 xl:grid-cols-[minmax(0,760px)_minmax(360px,1fr)] xl:gap-14">
+      {/* Todo al centro: título, formulario y, debajo, la misma tira de marcas de la portada (PartnersStrip). */}
+      <div className="mx-auto w-full max-w-[760px]">
       {submitted ? (
-        <article className="kt-reveal max-w-[640px] rounded-[12px] border border-[rgba(244,223,51,0.4)] bg-[#0f0f10] p-8">
+        <article className="kt-reveal mx-auto w-full max-w-[640px] rounded-[12px] border border-[rgba(244,223,51,0.4)] bg-[#0f0f10] p-8">
           <div className="mb-4 flex items-center gap-3">
             <span aria-hidden="true" className="inline-flex h-10 w-10 items-center justify-center rounded-full bg-primary text-black">
               <svg viewBox="0 0 24 24" className="h-5 w-5 stroke-current fill-none [stroke-linecap:round] [stroke-linejoin:round] [stroke-width:2.6]">
@@ -265,10 +261,17 @@ function JoinPage() {
         </form>
       )}
 
-        <JoinPartnersAside marcas={marcas} />
       </div>
 
-      <JoinPartnersMarquee marcas={marcas} />
+      {/* PartnersStrip trae su propio margen lateral y su propio aire de abajo (los de la portada): esta sección no
+          los suma de nuevo. Sin marcas la tira no dibuja nada y el aire de abajo lo pone la sección. */}
+      {marcas.length > 0 ? (
+        <div className="kt-reveal -mx-6 mt-auto pt-16 lg:-mx-40">
+          <PartnersStrip logos={marcas} />
+        </div>
+      ) : (
+        <div aria-hidden="true" className="pb-[clamp(56px,8vw,96px)]" />
+      )}
     </section>
   )
 }
