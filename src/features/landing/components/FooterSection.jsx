@@ -6,6 +6,7 @@ import IgTile from '../../../shared/components/IgTile'
 import { useReelTiles } from '../../../shared/hooks/useReelTiles'
 import { buildMarqueeLoop, marqueeDuration } from '../../../shared/utils/marquee'
 import { useMarqueeFill } from '../../../shared/hooks/useMarqueeFill'
+import { fotosDeLaTira } from '../../../shared/utils/tiraDelPie'
 import { SOCIAL_LINKS } from '../../../shared/components/SocialLinks'
 import { useLanguage } from '../../../shared/i18n/LanguageProvider'
 import { useAuth } from '../../../shared/auth/AuthContext'
@@ -13,6 +14,9 @@ import { useLoginDialog } from '../../../shared/auth/LoginDialogContext'
 import { getFooterData, getCategorias, getContactChannels, getDatosResponsable } from '../../../shared/services/contentService'
 // Enlaces que salen de la API: sólo http(s), mailto:, tel: o rutas propias (nunca javascript:).
 import { safeHref } from '../_hero-renderer/cssSafe'
+
+// Si algún dato no llega, el pie se muestra igual pasado este tiempo, con lo que haya.
+const ESPERA_MAXIMA_MS = 3000
 
 function FooterSection() {
   const { t } = useLanguage()
@@ -24,10 +28,26 @@ function FooterSection() {
   // formar parte" (ver LandingPage). getFooterData() se sigue usando por la
   // galería; sus clientLogos ya no se leen en este componente.
   const [footerData, setFooterData] = useState({ gallery: [], clientLogos: [] })
+  const [canales, setCanales] = useState({})
+  const [responsable, setResponsable] = useState({})
+  // Columna "Productos" del footer = categorías reales de la cuenta (tiendita). Vacío → "Ver productos".
+  const [categorias, setCategorias] = useState([])
+  // El pie depende de cuatro pedidos que llegan en momentos distintos. Antes se dibujaba con relleno
+  // («Ver productos», sin contacto, sin fotos) y cambiaba de contenido y de alto tres veces a la vista.
+  // Ahora se arma oculto y se muestra una sola vez, cuando están todos (o pasó ESPERA_MAXIMA_MS).
+  const [listo, setListo] = useState(false)
   useEffect(() => {
     let mounted = true
-    getFooterData().then((d) => { if (mounted && d) setFooterData(d) })
-    return () => { mounted = false }
+    const pedir = (promesa, aplicar) => promesa.then((dato) => { if (mounted) aplicar(dato) }).catch(() => {})
+    const mostrar = () => { if (mounted) setListo(true) }
+    Promise.all([
+      pedir(getFooterData(), (d) => { if (d) setFooterData(d) }),
+      pedir(getContactChannels(), (c) => { if (c) setCanales(c) }),
+      pedir(getDatosResponsable(), (d) => { if (d) setResponsable(d) }),
+      pedir(getCategorias(), (c) => { if (Array.isArray(c)) setCategorias(c) }),
+    ]).then(mostrar)
+    const tope = setTimeout(mostrar, ESPERA_MAXIMA_MS)
+    return () => { mounted = false; clearTimeout(tope) }
   }, [])
   // Fotos que fallaron al cargar: se sacan de la galería entera, no sólo la
   // copia que falló. Con loading=lazy las otras copias del loop fallaban recién
@@ -35,10 +55,7 @@ function FooterSection() {
   const [rotas, setRotas] = useState(() => new Set())
   // Cada entrada es la url de una foto o { src, video } (un reel con su .mp4):
   // la galería del pie reproduce los reels igual que la tira de Instagram.
-  const galeriaSana = useMemo(
-    () => footerData.gallery.filter((entrada) => !rotas.has(entrada?.src ?? entrada)),
-    [footerData.gallery, rotas],
-  )
+  const galeriaSana = useMemo(() => fotosDeLaTira(footerData.gallery, rotas), [footerData.gallery, rotas])
   const { items: galleryImages, activo, setActivo, desactivar, marcarVencido } = useReelTiles(galeriaSana)
   // Carrusel que gira (pedido del cliente: la galería del pie se mantiene como
   // estaba). El track se repite hasta llenar la pantalla (par de veces, por el
@@ -52,21 +69,6 @@ function FooterSection() {
   // lienzo de 1920 el fondo gris quedaba como una caja con bandas negras.
   const footerRef = useRef(null)
   useFullBleed(footerRef)
-  const [canales, setCanales] = useState({})
-  const [responsable, setResponsable] = useState({})
-  useEffect(() => {
-    let mounted = true
-    getContactChannels().then((c) => { if (mounted && c) setCanales(c) })
-    getDatosResponsable().then((d) => { if (mounted && d) setResponsable(d) })
-    return () => { mounted = false }
-  }, [])
-  // Columna "Productos" del footer = categorías reales de la cuenta (tiendita). Vacío → "Ver productos".
-  const [categorias, setCategorias] = useState([])
-  useEffect(() => {
-    let mounted = true
-    getCategorias().then((c) => { if (mounted && Array.isArray(c)) setCategorias(c) })
-    return () => { mounted = false }
-  }, [])
   // `to` sale del slug de la categoría: las seis iban TODAS a /products, tirando
   // el dato a la basura. /products/:categorySlug existe y anda.
   const productItems = categorias.length > 0
@@ -119,7 +121,7 @@ function FooterSection() {
   ].filter(Boolean)
 
   return (
-    <footer ref={footerRef} className="kt-footer">
+    <footer ref={footerRef} className="kt-footer" aria-busy={!listo} style={listo ? undefined : { visibility: 'hidden' }}>
       {galleryImages.length > 0 ? (
         <div className="kt-footer-gal">
           <div ref={marqueeRef} className="kt-marquee" data-reproduciendo={activo !== null ? 'true' : undefined} style={{ '--kt-marquee-duration': galleryDuration }}>
