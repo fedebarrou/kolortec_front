@@ -628,6 +628,11 @@ export const translations = {
       closeWhatsapp: 'Close WhatsApp',
       sales: 'Sales',
       support: 'Support',
+      contact: 'Contact',
+    },
+    verified: {
+      label: 'verified',
+      title: 'Verified WhatsApp number',
     },
     loginNudge: {
       body: "You're not signed in. Want to log in and hear about our latest news? It's two clicks.",
@@ -1312,6 +1317,11 @@ export const translations = {
       closeWhatsapp: 'Cerrar WhatsApp',
       sales: 'Ventas',
       support: 'Soporte',
+      contact: 'Contacto',
+    },
+    verified: {
+      label: 'verificado',
+      title: 'Número de WhatsApp verificado',
     },
     loginNudge: {
       body: 'No estás registrado. ¿Querés iniciar sesión y enterarte de nuestras novedades? Son dos clicks.',

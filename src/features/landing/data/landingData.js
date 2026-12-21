@@ -281,16 +281,6 @@ export const defaultLandingContent = {
     carouselImages: ['/assets/scrolly-frames/f095.jpg'],
     contacts: [
       {
-        label: 'WhatsApp Ventas',
-        value: '+54 9 11 5555-5555',
-        href: 'https://wa.me/5491124062526?text=Hola%20Kolortec%2C%20quiero%20info%20de%20ventas.',
-      },
-      {
-        label: 'WhatsApp Soporte',
-        value: '+54 9 11 6666-6666',
-        href: 'https://wa.me/5491124062526?text=Hola%20Kolortec%2C%20necesito%20soporte%20tecnico.',
-      },
-      {
         label: 'Email Ventas',
         value: 'ventas@kolortec.pro',
         href: 'mailto:ventas@kolortec.pro',

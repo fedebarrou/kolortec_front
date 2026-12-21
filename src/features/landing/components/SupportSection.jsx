@@ -1,4 +1,5 @@
 import { useLanguage } from '../../../shared/i18n/LanguageProvider'
+import InsigniaVerificado from '../../../shared/components/InsigniaVerificado'
 
 // La acción de cada tarjeta sale del href, que es lo que arma contentService:
 // wa.me (WhatsApp), mailto: o tel:. Antes el teléfono mostraba el ícono de chat.
@@ -84,6 +85,7 @@ function SupportSection({ support, loading = false }) {
                     <strong className="text-[0.75rem] uppercase tracking-[0.14em] text-[#8d949f]">
                       {item.label}
                     </strong>
+                    {item.verificado ? <InsigniaVerificado className="justify-self-start" /> : null}
                     <span className="kt-support-card-value">{breakableValue(item.value)}</span>
                     <span className="kt-support-card-go">
                       {t(accion.key, accion.fallback)} <span aria-hidden="true">→</span>

@@ -1,45 +1,26 @@
 /**
  * FUENTE ÚNICA de los contactos públicos de Kolortec.
  *
- * ⚠ DOS DE ESTOS VALORES NO ESTÁN CONFIRMADOS POR EL CLIENTE — no los inventes
- * de nuevo ni los pises "a ojo", cambialos acá y se actualiza todo el sitio:
+ * ⚠ UNO DE ESTOS VALORES NO ESTÁ CONFIRMADO POR EL CLIENTE — no lo inventes
+ * de nuevo ni lo pises "a ojo", cambialo acá y se actualiza todo el sitio:
  *
  *  - FACEBOOK_URL: `facebook.com/kolortec` es una empresa POLACA de esmaltado
  *    en polvo, no este Kolortec. Falta la URL real (o sacar la red).
  *
- * WHATSAPP_NUMBER es el RESPALDO, no la fuente. La fuente real es la CUENTA:
- * /public/web-config emite whatsapp.{ventas,soporte,contacto} y el flotante los
- * resuelve con `getContactChannels()`. Este número se usa donde no hay (o
- * todavía no llegó) el del tenant: la fila social, el "Consulta" de la ficha y
- * el flotante mientras la API no contesta. Un botón de WhatsApp que no lleva a
- * ningún lado es peor que uno que cae en la casa central.
- *
- * Hasta sep-2026 acá vivía `5491155555555`, un relleno (55-5555): la fila
- * social y el "Consulta" de la ficha linkeaban a un número inexistente EN
- * PRODUCCIÓN. La vieja página /garantias (borrada el 20-nov-2026, quedó en el
- * historial de git) usaba otro más, `5491168985633`, que quedó sin confirmar;
- * si el cliente dice que ése es el bueno, se cambia acá.
- *
- * `E164` va sin '+' ni separadores porque así lo exige wa.me; `VISIBLE` es lo
- * único que se lee en pantalla y tiene que quedar en sincronía con el otro.
+ * WhatsApp NO está en esta lista a propósito. Kolortec es un cliente de
+ * tiendita: sus números salen de la CUENTA (/public/web-config → empresa.telefonos,
+ * ver shared/services/telefonosCuenta.js) y no hay número de respaldo. Sin
+ * número cargado no hay WhatsApp en el sitio. Acá sólo queda el ícono, que
+ * `useRedesSociales()` usa para armar la fila con el número de la cuenta.
  */
-const WHATSAPP_NUMBER = '5491124062526'
-const WHATSAPP_VISIBLE = '+54 9 11 2406-2526'
-const WHATSAPP_URL = `https://wa.me/${WHATSAPP_NUMBER}`
+const WHATSAPP_ICON_PATH = 'M20.52 3.48A11.83 11.83 0 0012.05 0C5.5 0 .15 5.34.15 11.9c0 2.1.55 4.15 1.6 5.96L0 24l6.31-1.65a11.93 11.93 0 005.74 1.46h.01c6.55 0 11.9-5.34 11.9-11.9 0-3.18-1.24-6.17-3.44-8.43zM12.06 21.6h-.01a9.7 9.7 0 01-4.95-1.36l-.36-.21-3.74.98 1-3.65-.23-.37A9.66 9.66 0 012.4 11.9c0-5.34 4.34-9.68 9.66-9.68 2.58 0 5 .99 6.83 2.82a9.62 9.62 0 012.83 6.86c0 5.34-4.34 9.7-9.66 9.7zm5.3-7.27c-.29-.14-1.72-.85-1.99-.95-.27-.1-.46-.14-.66.14-.19.29-.76.95-.93 1.14-.17.19-.34.21-.63.07-.29-.14-1.22-.45-2.33-1.43-.86-.77-1.44-1.71-1.61-2-.17-.29-.02-.45.13-.59.13-.13.29-.34.43-.51.14-.17.19-.29.29-.48.1-.19.05-.36-.02-.5-.07-.14-.66-1.59-.9-2.18-.24-.57-.48-.49-.66-.5h-.56c-.19 0-.5.07-.76.36-.26.29-1 .98-1 2.39s1.02 2.78 1.17 2.97c.14.19 2.02 3.07 4.89 4.31.68.29 1.21.46 1.62.59.68.22 1.3.19 1.79.12.55-.08 1.72-.7 1.96-1.38.24-.68.24-1.27.17-1.38-.07-.12-.26-.19-.55-.34z'
 const INSTAGRAM_URL = 'https://instagram.com/kolortec'
 const FACEBOOK_URL = 'https://facebook.com/kolortec'
 
-// Para un link con mensaje prellenado: `${WHATSAPP_URL}?text=${encodeURIComponent(texto)}`.
 // (Un helper con nombre en minúscula acá rompe react-refresh: este archivo exporta
 // un componente, y la regla sólo tolera constantes en MAYÚSCULAS junto a él.)
 
 const SOCIAL_LINKS = [
-  {
-    key: 'whatsapp',
-    label: 'WhatsApp',
-    href: WHATSAPP_URL,
-    path: 'M20.52 3.48A11.83 11.83 0 0012.05 0C5.5 0 .15 5.34.15 11.9c0 2.1.55 4.15 1.6 5.96L0 24l6.31-1.65a11.93 11.93 0 005.74 1.46h.01c6.55 0 11.9-5.34 11.9-11.9 0-3.18-1.24-6.17-3.44-8.43zM12.06 21.6h-.01a9.7 9.7 0 01-4.95-1.36l-.36-.21-3.74.98 1-3.65-.23-.37A9.66 9.66 0 012.4 11.9c0-5.34 4.34-9.68 9.66-9.68 2.58 0 5 .99 6.83 2.82a9.62 9.62 0 012.83 6.86c0 5.34-4.34 9.7-9.66 9.7zm5.3-7.27c-.29-.14-1.72-.85-1.99-.95-.27-.1-.46-.14-.66.14-.19.29-.76.95-.93 1.14-.17.19-.34.21-.63.07-.29-.14-1.22-.45-2.33-1.43-.86-.77-1.44-1.71-1.61-2-.17-.29-.02-.45.13-.59.13-.13.29-.34.43-.51.14-.17.19-.29.29-.48.1-.19.05-.36-.02-.5-.07-.14-.66-1.59-.9-2.18-.24-.57-.48-.49-.66-.5h-.56c-.19 0-.5.07-.76.36-.26.29-1 .98-1 2.39s1.02 2.78 1.17 2.97c.14.19 2.02 3.07 4.89 4.31.68.29 1.21.46 1.62.59.68.22 1.3.19 1.79.12.55-.08 1.72-.7 1.96-1.38.24-.68.24-1.27.17-1.38-.07-.12-.26-.19-.55-.34z',
-  },
   {
     key: 'instagram',
     label: 'Instagram',
@@ -81,4 +62,4 @@ function SocialLinks({
 }
 
 export default SocialLinks
-export { SOCIAL_LINKS, WHATSAPP_NUMBER, WHATSAPP_VISIBLE, WHATSAPP_URL, INSTAGRAM_URL, FACEBOOK_URL }
+export { SOCIAL_LINKS, WHATSAPP_ICON_PATH, INSTAGRAM_URL, FACEBOOK_URL }

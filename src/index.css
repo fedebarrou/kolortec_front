@@ -4043,6 +4043,27 @@ body.scrolly-nav-reveal .site-header .kt-nav-line {
     overflow-wrap: anywhere;
   }
 
+  /* Insignia «verificado ✓» de un número de WhatsApp (pie, tarjetas de contacto y flotante). */
+  .kt-insignia-verificado {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 2px 8px 2px 4px;
+    border: 1px solid color-mix(in srgb, var(--primary, #f4df33) 55%, transparent);
+    border-radius: 999px;
+    font-size: 0.7rem;
+    font-weight: 800;
+    line-height: 1.5;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    white-space: nowrap;
+    color: var(--primary, #f4df33);
+  }
+
+  .kt-insignia-verificado .material-symbols-outlined {
+    font-size: 12px;
+  }
+
   .kt-footer-social {
     display: inline-flex;
     align-items: center;

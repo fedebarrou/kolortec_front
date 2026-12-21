@@ -6,11 +6,14 @@ import IgTile from '../../../shared/components/IgTile'
 import { useReelTiles } from '../../../shared/hooks/useReelTiles'
 import { buildMarqueeLoop, marqueeDuration } from '../../../shared/utils/marquee'
 import { useMarqueeFill } from '../../../shared/hooks/useMarqueeFill'
-import { SOCIAL_LINKS } from '../../../shared/components/SocialLinks'
+import InsigniaVerificado from '../../../shared/components/InsigniaVerificado'
+import { useRedesSociales } from '../../../shared/hooks/useRedesSociales'
+import { useTelefonosCuenta } from '../../../shared/hooks/useTelefonosCuenta'
+import { formatearTelefono, linkWhatsapp } from '../../../shared/services/telefonosCuenta'
 import { useLanguage } from '../../../shared/i18n/LanguageProvider'
 import { useAuth } from '../../../shared/auth/AuthContext'
 import { useLoginDialog } from '../../../shared/auth/LoginDialogContext'
-import { getFooterData, getCategorias, getContactChannels, getDatosResponsable } from '../../../shared/services/contentService'
+import { getFooterData, getCategorias, getDatosResponsable } from '../../../shared/services/contentService'
 // Enlaces que salen de la API: sólo http(s), mailto:, tel: o rutas propias (nunca javascript:).
 import { safeHref } from '../_hero-renderer/cssSafe'
 
@@ -52,11 +55,11 @@ function FooterSection() {
   // lienzo de 1920 el fondo gris quedaba como una caja con bandas negras.
   const footerRef = useRef(null)
   useFullBleed(footerRef)
-  const [canales, setCanales] = useState({})
+  const telefonos = useTelefonosCuenta()
+  const redes = useRedesSociales()
   const [responsable, setResponsable] = useState({})
   useEffect(() => {
     let mounted = true
-    getContactChannels().then((c) => { if (mounted && c) setCanales(c) })
     getDatosResponsable().then((d) => { if (mounted && d) setResponsable(d) })
     return () => { mounted = false }
   }, [])
@@ -104,17 +107,31 @@ function FooterSection() {
     </h4>
   )
 
-  // Contacto visible en el pie (antes no había ni un dato): WhatsApp de la
-  // cuenta + email y teléfono de la empresa. Salen del mismo web-config que ya
-  // pide el sitio (no cuesta requests). Lo que no esté cargado no se muestra.
-  const waNumero = canales.contacto || canales.ventas || null
+  // Contacto visible en el pie: los WhatsApp de la CUENTA (todos verificados, cada uno con su
+  // insignia) + email y teléfono de la empresa. Salen del
+  // mismo web-config que ya pide el sitio (no cuesta requests). Lo que no esté
+  // cargado no se muestra: no hay número de respaldo.
+  const etiquetaTipo = {
+    ventas: t('whatsappFab.sales', 'Ventas'),
+    soporte: t('whatsappFab.support', 'Soporte'),
+    contacto: t('whatsappFab.contact', 'Contacto'),
+  }
+  const digitosDelTelefono = String(responsable.telefono ?? '').replace(/\D/g, '')
+  const telefonoYaEsWhatsapp = telefonos.some((tel) => tel.numero === digitosDelTelefono)
   const contactos = [
-    waNumero ? { key: 'wa', label: 'WhatsApp', value: formatearTelefono(waNumero), href: `https://wa.me/${waNumero}` } : null,
+    ...telefonos.map((tel) => ({
+      key: `wa-${tel.tipo}-${tel.numero}`,
+      label: `WhatsApp ${etiquetaTipo[tel.tipo]}`,
+      value: formatearTelefono(tel.numero),
+      href: linkWhatsapp(tel.numero),
+      verificado: true,
+    })),
     // Sólo un email "limpio": uno cargado como a@b.com?bcc=… le agregaría copias
     // ocultas al correo del visitante (sekh SEC-001).
     emailValido(responsable.email) ? { key: 'mail', label: 'Email', value: responsable.email, href: `mailto:${responsable.email}` } : null,
-    responsable.telefono
-      ? { key: 'tel', label: t('footer.phone', 'Teléfono'), value: responsable.telefono, href: `tel:${String(responsable.telefono).replace(/\D/g, '')}` }
+    // Si el teléfono de la empresa ya salió arriba como WhatsApp, no se repite.
+    responsable.telefono && !telefonoYaEsWhatsapp
+      ? { key: 'tel', label: t('footer.phone', 'Teléfono'), value: responsable.telefono, href: `tel:${digitosDelTelefono}` }
       : null,
   ].filter(Boolean)
 
@@ -168,13 +185,16 @@ function FooterSection() {
               {contactos.map((c) => (
                 <li key={c.key}>
                   <strong>{c.label}</strong>
-                  <a
-                    href={safeHref(c.href)}
-                    target={c.href.startsWith('http') ? '_blank' : undefined}
-                    rel={c.href.startsWith('http') ? 'noreferrer' : undefined}
-                  >
-                    {c.value}
-                  </a>
+                  <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                    <a
+                      href={safeHref(c.href)}
+                      target={c.href.startsWith('http') ? '_blank' : undefined}
+                      rel={c.href.startsWith('http') ? 'noreferrer' : undefined}
+                    >
+                      {c.value}
+                    </a>
+                    {c.verificado ? <InsigniaVerificado /> : null}
+                  </div>
                 </li>
               ))}
             </ul>
@@ -206,7 +226,7 @@ function FooterSection() {
         <div>
           {renderTitle(t('footer.updatesTitle', 'Follow Us'))}
           <ul>
-            {SOCIAL_LINKS.map((social) => (
+            {redes.map((social) => (
               <li key={`footer-social-${social.key}`}>
                 <a className="kt-footer-social" href={social.href} target="_blank" rel="noreferrer">
                   <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -258,14 +278,6 @@ function sinTraducirLiveShow(texto) {
 // volvía a meter parámetros al decodificarse el mailto (sekh SEC-001).
 function emailValido(email) {
   return typeof email === 'string' && /^[A-Za-z0-9._+-]+@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+$/.test(email)
-}
-
-// 5491124062526 → "+54 9 11 2406-2526". Si el número no tiene la forma
-// argentina esperada, se muestra tal cual con un + adelante.
-function formatearTelefono(digitos) {
-  const d = String(digitos).replace(/\D/g, '')
-  const m = d.match(/^54(9?)(11|\d{3,4})(\d{3,4})(\d{4})$/)
-  return m ? `+54 ${m[1] ? '9 ' : ''}${m[2]} ${m[3]}-${m[4]}` : `+${d}`
 }
 
 export default FooterSection

@@ -20,6 +20,7 @@ import { normalizeScrollDesign, completarAjustes } from '../../features/landing/
 import { mapCustomFonts } from '../utils/customFonts.js'
 import { safeSrc } from '../../features/landing/_hero-renderer/cssSafe.js'
 import { setProtectedTermsLoader } from './dynamicTranslationService.js'
+import { normalizarTelefonos, telefonoDeTipo, formatearTelefono, linkWhatsapp } from './telefonosCuenta.js'
 import { normalizarEscala } from '../utils/marcas-tamano.js'
 import { normalizarNamePosition } from '../utils/marcas-nombre.js'
 import { textoSinMarcas } from '../../features/guides/helpers/inlineMarks.js'
@@ -431,17 +432,23 @@ function mapWebConfigToSupport(cfg) {
 
   const contacts = []
 
-  // WhatsApp — tiendita: cfg.whatsapp = { contacto:{phone,status}, ventas:{phone,status}, soporte:{phone,status} }
-  const wa = cfg.whatsapp || {}
-  const waEntry = (node, label, text) => {
-    const phone = node && typeof node === 'object' ? node.phone : node
-    if (!phone) return
-    const num = String(phone).replace(/\D/g, '')
-    contacts.push({ label, value: String(phone), href: `https://wa.me/${num}?text=${encodeURIComponent(text)}` })
+  // WhatsApp — los números de la cuenta (ver telefonosCuenta.js). Ventas y soporte usan su tipo;
+  // si falta, el de contacto; si no hay ninguno, la entrada no aparece. Un mismo número sale UNA vez
+  // (ventas y soporte que caen al mismo contacto no duplican la tarjeta).
+  const telefonos = normalizarTelefonos(cfg)
+  const ETIQUETAS = {
+    ventas: ['WhatsApp Ventas', 'Hola Kolortec, quiero info de ventas.'],
+    soporte: ['WhatsApp Soporte', 'Hola Kolortec, necesito soporte tecnico.'],
+    contacto: ['WhatsApp', 'Hola Kolortec!'],
   }
-  waEntry(wa.ventas, 'WhatsApp Ventas', 'Hola Kolortec, quiero info de ventas.')
-  waEntry(wa.soporte, 'WhatsApp Soporte', 'Hola Kolortec, necesito soporte tecnico.')
-  waEntry(wa.contacto, 'WhatsApp', 'Hola Kolortec!')
+  const vistos = new Set()
+  for (const tipo of ['ventas', 'soporte', 'contacto']) {
+    const t = telefonoDeTipo(telefonos, tipo)
+    if (!t || vistos.has(t.numero)) continue
+    vistos.add(t.numero)
+    const [label, texto] = ETIQUETAS[t.tipo]
+    contacts.push({ label, value: formatearTelefono(t.numero), href: linkWhatsapp(t.numero, texto), verificado: true })
+  }
 
   // Email / teléfono — tiendita: cfg.empresa = { email, telefono, ... } (valores únicos)
   const empresa = cfg.empresa || {}
@@ -1045,30 +1052,17 @@ function webConfigPath() {
 }
 
 /**
- * Canales de WhatsApp de la cuenta, en dígitos E164: { ventas, soporte, contacto }.
+ * Números de WhatsApp de la CUENTA: [{ tipo, numero }], sólo verificados (ver telefonosCuenta.js).
  *
- * Lee el mapa CRUDO de /public/web-config en vez de reconocer contactos por su
- * `label` dentro de `support.contacts`: el label es texto de presentación (y
- * traducible), así que atar el canal a él es atarlo a una decisión de copy.
- *
- * El gate de habilitación lo hace el backend, no nosotros: en `whatsappMap()`
- * el `phone` sale en null salvo que la conexión esté `verified`. Un canal con
- * número es un canal habilitado; los demás no llegan.
- *
- * Sale por el MISMO path que getSiteConfig(), que PublishGate ya pide en toda
- * página: pega en la promesa cacheada y no cuesta una sola request extra.
+ * Es la única fuente de números del sitio: si la cuenta no tiene ninguno (o el
+ * back es viejo, o la API no contesta) devuelve [] y NADIE muestra WhatsApp.
+ * No hay número de respaldo: Kolortec es un cliente y no puede mostrar el de
+ * otro. Sale por el MISMO path que getSiteConfig(), que PublishGate ya pide en
+ * toda página: pega en la promesa cacheada y no cuesta una request extra.
  */
-export async function getContactChannels() {
+export async function getTelefonosCuenta() {
   const cfg = await fetchWithFallback(webConfigPath(), null)
-  const crudo = cfg?.whatsapp
-  if (!crudo || typeof crudo !== 'object') return {}
-
-  const canales = {}
-  for (const canal of ['ventas', 'soporte', 'contacto']) {
-    const digitos = String(crudo[canal]?.phone ?? '').replace(/\D+/g, '')
-    if (digitos.length >= 6) canales[canal] = digitos
-  }
-  return canales
+  return normalizarTelefonos(cfg)
 }
 
 /**

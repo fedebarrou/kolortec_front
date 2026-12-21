@@ -14,7 +14,8 @@ import {
   olvidarIntento,
 } from '../../../shared/services/downloadService'
 import ImageLightbox from '../../../shared/components/ImageLightbox'
-import { WHATSAPP_URL } from '../../../shared/components/SocialLinks'
+import { useTelefonosCuenta } from '../../../shared/hooks/useTelefonosCuenta'
+import { linkWhatsapp, telefonoDeTipo } from '../../../shared/services/telefonosCuenta'
 import LoginRequiredDialog from '../../../shared/components/LoginRequiredDialog'
 import ProductCard from '../../catalog/components/ProductCard'
 import CatalogUnavailablePage from '../../catalog/components/CatalogUnavailablePage'
@@ -111,6 +112,8 @@ function ListaDescargas({ items, downloadCta, onGated, vacio }) {
 const CATEGORIAS_ESPERA_MS = 1500
 
 function ProductDetailPage() {
+  // Números de la CUENTA: sin ninguno cargado, la consulta por WhatsApp no aparece.
+  const telefonos = useTelefonosCuenta()
   const { t, lang } = useLanguage()
   const navigate = useNavigate()
   const location = useLocation()
@@ -338,8 +341,9 @@ function ProductDetailPage() {
   const etiquetaPresentacion = (o) => o.label ?? t('productDetail.loose', 'Suelto')
   // Consulta por WhatsApp de ESTE producto (con su presentación): la usan el CTA de la
   // barra de secciones y el botón «Consultar por este equipo» del visor de «Liveshow».
-  const consultaHref = product
-    ? `${WHATSAPP_URL}?text=${encodeURIComponent(`Hola, estoy interesado en ${product.name}${presentacionElegida ? ` (${presentacionElegida.label ?? 'Suelto'})` : soloKit ? ` (${product.presentacion.texto})` : ''}`)}`
+  const telefonoConsulta = telefonoDeTipo(telefonos, 'ventas')
+  const consultaHref = product && telefonoConsulta
+    ? linkWhatsapp(telefonoConsulta.numero, `Hola, estoy interesado en ${product.name}${presentacionElegida ? ` (${presentacionElegida.label ?? 'Suelto'})` : soloKit ? ` (${product.presentacion.texto})` : ''}`)
     : ''
   const precioMostrado = presentacionElegida ? presentacionElegida.price : product?.price
   const monedaMostrada = presentacionElegida ? presentacionElegida.moneda : product?.moneda
@@ -774,18 +778,17 @@ function ProductDetailPage() {
                 </button>
               ))}
             </div>
-            <a
-              className="hidden lg:inline-flex self-stretch h-full items-center bg-primary text-black font-extrabold uppercase tracking-[0.08em] text-[12px] px-3 border border-primary rounded-none m-0 hover:brightness-105 transition"
-              /* El número sale de SocialLinks, la fuente única de contactos.
-                 Estaba escrito acá a mano y era el relleno 55-5555: este botón
-                 —el CTA de consulta de cada producto— linkeaba a un WhatsApp
-                 inexistente en producción. */
-              href={consultaHref}
-              target="_blank"
-              rel="noreferrer"
-            >
-              {t('productDetail.inquiry', 'Inquiry')}
-            </a>
+            {consultaHref ? (
+              <a
+                className="hidden lg:inline-flex self-stretch h-full items-center bg-primary text-black font-extrabold uppercase tracking-[0.08em] text-[12px] px-3 border border-primary rounded-none m-0 hover:brightness-105 transition"
+                /* El número sale de la CUENTA (telefonosCuenta.js); sin número el botón no se dibuja. */
+                href={consultaHref}
+                target="_blank"
+                rel="noreferrer"
+              >
+                {t('productDetail.inquiry', 'Inquiry')}
+              </a>
+            ) : null}
           </nav>
         </header>
 

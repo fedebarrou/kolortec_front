@@ -6,7 +6,7 @@ import { useLanguage } from '../../../shared/i18n/LanguageProvider'
 import { useLoginDialog } from '../../../shared/auth/LoginDialogContext'
 import { useAuth } from '../../../shared/auth/AuthContext'
 import { irASeccionCuandoAparezca } from '../../../shared/utils/irASeccion'
-import { SOCIAL_LINKS } from '../../../shared/components/SocialLinks'
+import { useRedesSociales } from '../../../shared/hooks/useRedesSociales'
 import { origenDesdeRuta } from '../../product/helpers/origenFicha.js'
 import { filtrarMenu } from '../../../shared/utils/menu-ajustes'
 
@@ -143,13 +143,14 @@ function HeaderSection() {
   // la sección de Instagram, y tenerlas duplicadas significaba que corregir el
   // Facebook equivocado había que hacerlo en tres archivos. Fuente única:
   // shared/components/SocialLinks.jsx. Acá sólo se traduce el rótulo.
+  const redes = useRedesSociales()
   const socialLinks = useMemo(
     () =>
-      SOCIAL_LINKS.map((item) => ({
+      redes.map((item) => ({
         ...item,
         label: t(`header.social.${item.key}`, item.label),
       })),
-    [t],
+    [t, redes],
   )
 
   const socialIcon = (item, className = 'h-[16px] w-[16px]') => (
