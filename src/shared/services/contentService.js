@@ -25,6 +25,7 @@ import { normalizarEscala } from '../utils/marcas-tamano.js'
 import { normalizarNamePosition } from '../utils/marcas-nombre.js'
 import { textoSinMarcas } from '../../features/guides/helpers/inlineMarks.js'
 import { mapIgItems } from '../utils/igMedia.js'
+import { tokenVistaPrevia, cabeceraVistaPrevia, opcionesDeFetch, puedeUsarCache, sinTokenVistaPrevia } from '../utils/vistaPrevia.js'
 
 // Valores admitidos de `slide.scrim`. 'kolortec' = 4 capas NEGRAS (look original);
 // 'kolortec-light' = las mismas capas en crema, para escenas sobre fondo claro.
@@ -49,7 +50,7 @@ const AUTH_BASE_URL = API_BASE_URL.replace(/\/api\/?$/, '')
 // Core fetch helpers
 // ---------------------------------------------------------------------------
 
-function buildHeaders() {
+function buildHeaders(metodo = 'GET') {
   /* `Accept: application/json` NO es decorativo. Laravel decide con
      `$request->expectsJson()` si un error vuelve como JSON o como página web.
      Sin este header, un rechazo de validación no volvía como 422 con el motivo:
@@ -67,6 +68,9 @@ function buildHeaders() {
   if (host) {
     headers['X-Account-Host'] = host
   }
+  // Vista previa del borrador: con token, el back sirve lo que el dueño está editando.
+  // Sólo en GET/HEAD (contrato del back: un POST no lleva el header) y nunca vacío.
+  Object.assign(headers, cabeceraVistaPrevia(tokenVistaPrevia(), metodo))
   return headers
 }
 
@@ -77,6 +81,8 @@ async function fetchJson(path) {
   const response = await fetch(`${API_BASE_URL}${path}`, {
     headers: buildHeaders(),
     credentials: 'include',
+    // En vista previa el navegador tampoco puede reusar nada: cada recarga trae el borrador fresco.
+    ...opcionesDeFetch(tokenVistaPrevia(), 'GET'),
   })
   if (!response.ok) {
     throw new Error(`Request failed: ${response.status} ${path}`)
@@ -89,6 +95,15 @@ async function fetchJson(path) {
 // instante. Guarda la PROMESA; si falla, la remueve para permitir reintento.
 const _publicFetchCache = new Map()
 async function fetchWithFallback(path, fallbackValue) {
+  // En vista previa (con token) NO hay caché: ni se lee ni se guarda, así cada recarga trae el
+  // borrador fresco y nunca se mezcla con lo publicado que pudo quedar guardado.
+  if (!puedeUsarCache(tokenVistaPrevia())) {
+    try {
+      return await fetchJson(path)
+    } catch {
+      return fallbackValue
+    }
+  }
   let entry = _publicFetchCache.get(path)
   if (!entry) {
     entry = fetchJson(path).catch((err) => {
@@ -840,7 +855,7 @@ export async function enviarConsultaPublica(datos) {
   }
   const response = await fetch(`${API_BASE_URL}/public/contact`, {
     method: 'POST',
-    headers: buildHeaders(),
+    headers: buildHeaders('POST'),
     credentials: 'include',
     body: JSON.stringify(datos),
   })
@@ -1026,29 +1041,16 @@ export async function loadProductDetail(slug) {
  * llevarse el sitio despublicado.
  *
  * Vista previa: un token en la URL (?preview=<token>) se persiste en
- * sessionStorage para que sobreviva la navegación del SPA; se lo mandamos al
- * backend, que devuelve preview_authorized si matchea el token secreto de la
- * cuenta. Con eso el PublishGate saltea el "en construcción".
+ * sessionStorage (y se saca de la barra) para que sobreviva la navegación del SPA;
+ * se lo mandamos al backend en el header `X-Vista-Previa`, que devuelve
+ * preview_authorized si matchea el token secreto de la cuenta. Con eso el
+ * PublishGate saltea el "en construcción".
  */
 function webConfigPath() {
-  let previewToken = ''
-  try {
-    if (typeof window !== 'undefined') {
-      const fromUrl = new URL(window.location.href).searchParams.get('preview')
-      if (fromUrl) {
-        previewToken = fromUrl
-        window.sessionStorage.setItem('kt:preview', fromUrl)
-      } else {
-        previewToken = window.sessionStorage.getItem('kt:preview') || ''
-      }
-    }
-  } catch {
-    /* sessionStorage bloqueado (modo privado): sin preview persistente */
-  }
-
-  return previewToken
-    ? `/public/web-config?preview_token=${encodeURIComponent(previewToken)}`
-    : '/public/web-config'
+  // El token NO viaja en la URL: va en el header `X-Vista-Previa` (buildHeaders), que el back ya
+  // acepta en web-config para saltear «en construcción» y servir el borrador
+  // (CONTRATO-VISTA-PREVIA.md §3). Una URL con token queda en logs, historial y Referer.
+  return '/public/web-config'
 }
 
 /**
@@ -1110,6 +1112,9 @@ export async function getSiteConfig() {
     published: cfg ? cfg.published !== false : true,
     // preview_authorized: el link de vista previa trae el token correcto → ver el sitio real.
     previewAuthorized: !!(cfg && cfg.preview_authorized === true),
+    // Había token pero el back ya no lo reconoce (venció o se rotó). Con la API caída (cfg null)
+    // NO se dice vencido: no hay forma de saberlo.
+    previewVencido: !!(cfg && tokenVistaPrevia() && cfg.preview_authorized !== true),
   }
 }
 
@@ -1334,7 +1339,7 @@ export async function getProductReviews(productId) {
 export async function submitProductReview({ productId, rating, comentario }) {
   const res = await conSesion(() => fetch(`${API_BASE_URL}/public/resenas`, {
     method: 'POST',
-    headers: buildHeaders(),
+    headers: buildHeaders('POST'),
     credentials: 'include',
     body: JSON.stringify({
       producto_id: productId,
@@ -1394,7 +1399,9 @@ export async function getDownloadInfo(id) {
  */
 export function getGoogleAuthUrl(redirect = '/') {
   const front = encodeURIComponent(window.location.origin)
-  const destino = typeof redirect === 'string' && /^\/(?!\/)/.test(redirect) ? redirect : '/'
+  // El destino viaja en la URL de Google y del back: nunca lleva el token de vista previa.
+  const limpio = typeof redirect === 'string' ? sinTokenVistaPrevia(redirect) : redirect
+  const destino = typeof limpio === 'string' && /^\/(?!\/)/.test(limpio) ? limpio : '/'
   return `${AUTH_BASE_URL}/public/auth/google?front=${front}&redirect=${encodeURIComponent(destino)}`
 }
 
@@ -1458,7 +1465,7 @@ export function renovarSesion({ siMasViejaQueMs = 30_000 } = {}) {
     try {
       const res = await fetch(`${API_BASE_URL}/public/auth/refresh`, {
         method: 'POST',
-        headers: buildHeaders(),
+        headers: buildHeaders('POST'),
         credentials: 'include',
       })
       if (res.ok) {
@@ -1526,7 +1533,7 @@ export async function logout() {
   try {
     await conSesion(() => fetch(`${API_BASE_URL}/public/logout`, {
       method: 'POST',
-      headers: buildHeaders(),
+      headers: buildHeaders('POST'),
       credentials: 'include',
     }))
   } catch {
@@ -1547,7 +1554,7 @@ export async function publicRequest(path, { method = 'GET', body } = {}) {
   }
   const res = await conSesion(() => fetch(`${API_BASE_URL}${path}`, {
     method,
-    headers: buildHeaders(),
+    headers: buildHeaders(method),
     credentials: 'include',
     ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
   }))
@@ -1570,7 +1577,7 @@ export async function publicRequest(path, { method = 'GET', body } = {}) {
 export async function requestOtp({ channel, identifier }) {
   const res = await fetch(`${API_BASE_URL}/public/auth/otp/request`, {
     method: 'POST',
-    headers: buildHeaders(),
+    headers: buildHeaders('POST'),
     credentials: 'include',
     body: JSON.stringify({ channel, identifier }),
   })
@@ -1590,7 +1597,7 @@ export async function requestOtp({ channel, identifier }) {
 export async function verifyOtp({ channel, identifier, code }) {
   const res = await fetch(`${API_BASE_URL}/public/auth/otp/verify`, {
     method: 'POST',
-    headers: buildHeaders(),
+    headers: buildHeaders('POST'),
     credentials: 'include',
     body: JSON.stringify({ channel, identifier, code }),
   })

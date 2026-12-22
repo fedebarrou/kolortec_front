@@ -11,6 +11,7 @@ import { LoginDialogProvider } from './shared/auth/LoginDialogContext.jsx'
 import { LanguageProvider } from './shared/i18n/LanguageProvider.jsx'
 import { AuthProvider } from './shared/auth/AuthContext.jsx'
 import PublishGate from './shared/components/PublishGate.jsx'
+import { tokenVistaPrevia } from './shared/utils/vistaPrevia.js'
 
 /**
  * El lienzo YA NO ESCALA (sep-2026), así que acá no queda nada que mantener.
@@ -25,6 +26,10 @@ import PublishGate from './shared/components/PublishGate.jsx'
  * Se borra en vez de dejarla clavada en 1 para que nadie la vuelva a usar
  * pensando que sigue significando algo.
  */
+
+// Vista previa: si la URL trae `?preview=<token>` se guarda y se saca de la barra ANTES de que el
+// router lea la ubicación, así el token no queda en `location.search` ni en el historial.
+tokenVistaPrevia()
 
 const rootEl = document.getElementById('root')
 
