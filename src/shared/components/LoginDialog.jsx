@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom'
 import { useLanguage } from '../i18n/LanguageProvider'
 import { useAuth } from '../auth/AuthContext'
 import LoginForm from './LoginForm'
+import { sinTokenVistaPrevia } from '../utils/vistaPrevia'
 
 const ENFOCABLES = 'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
 
@@ -67,7 +68,8 @@ function LoginDialog({ isOpen, onClose, titulo, texto }) {
   if (!isOpen) return null
 
   // Google vuelve a la MISMA página: la persona retoma donde estaba.
-  const destino = window.location.pathname + window.location.search
+  // (sin el token de vista previa: el destino viaja en la URL de Google).
+  const destino = sinTokenVistaPrevia(window.location.pathname + window.location.search)
 
   return createPortal(
     <div

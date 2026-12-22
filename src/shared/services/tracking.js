@@ -11,6 +11,7 @@
 import { useEffect, useRef } from 'react'
 import { useLocation } from 'react-router-dom'
 import { resolveAccountHost } from './accountHost'
+import { sinTokenVistaPrevia } from '../utils/vistaPrevia'
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || ''
 const SESSION_KEY = 'kt_session_id'
@@ -102,7 +103,8 @@ export function usePageTracking() {
   const lastTracked = useRef(null)
 
   useEffect(() => {
-    const path = location.pathname + location.search
+    // El token de vista previa (?preview=…) es un secreto: no se manda a analytics.
+    const path = sinTokenVistaPrevia(location.pathname + location.search)
     if (lastTracked.current === path) return
     lastTracked.current = path
     trackEvent({ event_type: 'page_view', path })

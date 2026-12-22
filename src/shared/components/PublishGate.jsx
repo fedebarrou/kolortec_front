@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useState } from 'react'
 import { getSiteConfig, DEMO_MODE } from '../services/contentService'
 import MaintenancePage from './MaintenancePage'
+import { tokenVistaPrevia, olvidarVistaPrevia } from '../utils/vistaPrevia'
 
 /**
  * PublishGate — muestra la web normal o la página "en construcción" según web-config.published.
@@ -17,15 +18,12 @@ import MaintenancePage from './MaintenancePage'
  */
 const PUB_CACHE_KEY = 'kt:pub'
 
-// ¿El link trae token de vista previa? (mismo criterio que getSiteConfig → no tapar en preview)
+// ¿Hay token de vista previa? (mismo criterio que getSiteConfig → no tapar en preview).
+// El TOKEN (no una bandera) queda en sessionStorage —no localStorage— para que dure mientras se
+// navega la pestaña de vista previa; cada pedido al API lo manda en `X-Vista-Previa` y el back
+// sirve el borrador (ver utils/vistaPrevia.js). El token no se loguea ni va a analytics.
 function hasPreviewToken() {
-  try {
-    if (typeof window === 'undefined') return false
-    const fromUrl = new URL(window.location.href).searchParams.get('preview')
-    return !!(fromUrl || window.sessionStorage.getItem('kt:preview'))
-  } catch {
-    return false
-  }
+  return !!tokenVistaPrevia()
 }
 
 // Último `published` conocido: '0' = la última vez estaba despublicado.
@@ -163,6 +161,9 @@ function PublishGate({ children }) {
         } catch {
           /* noop */
         }
+        // El back ya no reconoce el token (venció o se rotó): se borra para no reenviarlo.
+        // Aviso «el enlace venció»: pendiente de diseño; `cfg.previewVencido` ya lo informa.
+        if (cfg.previewVencido) olvidarVistaPrevia()
         if (!mounted) return
         if (cfg.published === false) {
           if (cfg.previewAuthorized === true) {
