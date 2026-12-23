@@ -1,0 +1,2 @@
+# Corren en Linux: con CRLF no arrancan.
+*.sh text eol=lf

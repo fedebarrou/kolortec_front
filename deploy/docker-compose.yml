@@ -2,6 +2,9 @@
 # públicas: el tenant se resuelve por dominio (accountHost.js → X-Account-Host),
 # así que sumar un cliente = registrar su dominio en account_domains + agregar
 # su server_name al nginx_proxy. Convive en la red externa `web`.
+# Nombre propio: sin esto compose usa el de la carpeta («deploy»), el mismo que el panel, la tienda y la API, y un `--remove-orphans` corrido
+# desde acá los borraría.
+name: kolortec
 services:
   kolortec_web:
     build:

@@ -5,6 +5,14 @@
 
 ## En producción
 
+- **Código desplegado:** `dda45c6` (rama `deploy/vista-previa-y-numeros`, sin mergear a main), el 2026-12-22 17:59Z. Trae la vista previa del
+  borrador (el panel abre la web con su clave y el back devuelve el borrador) sobre los números verificados de la cuenta (`c6f1b6a`).
+  Imagen `42fe62601db1` (antes `721ba70a4193`). Rollback: script de publicación con `--volver 20261222-1759`. Detalle:
+  `tiendita_backend/docs/BITACORA-PASO-A-PRODUCCION.md`, Parte 12.
+- **Próximo deploy:** `deploy/docker-compose.yml` ya tiene `name: kolortec` (antes compartía el proyecto `deploy` con panel, tienda y API). El
+  primer `up` choca con el contenedor actual, que es del proyecto viejo: publicar SÓLO con el script de `scripts/`, que hace el pase y la
+  vuelta. Los rollbacks anotados abajo son anteriores a este cambio: usan `docker compose up` a mano y desde ahora chocarían.
+
 - **Código desplegado:** `10795d5` (main), el 2026-12-02 13:23Z, deploy **20261202**, junto con el back de tiendita `e6473838`
   (trae los endpoints del ingreso de clientes). Sólo `kolortec_web`, `--no-deps`, sin `--remove-orphans`. Trae los reels a la
   vista, el ingreso en un diálogo con código al mail, la sesión que se renueva y las **cabeceras de seguridad** de
